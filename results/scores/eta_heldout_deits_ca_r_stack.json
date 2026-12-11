@@ -1,0 +1,31 @@
+{
+ "n_cells": 3,
+ "mean_30_cells": {
+  "tok+eta+rule_t6_b1b4": 44.21666666666667,
+  "tok+eta+rule_t6_b1b4+neo": 44.583333333333336
+ },
+ "clean": {
+  "tok+eta+rule_t6_b1b4": 79.95,
+  "tok+eta+rule_t6_b1b4+neo": 80.4
+ },
+ "forward_only_reference": {},
+ "eta_updated_samples_mean": 390.0,
+ "per_family_vs_eta_neo": {},
+ "routed_fraction_mean": {
+  "tok+eta+rule_t6_b1b4+neo": 0.33483333333333337
+ },
+ "per_cell": {
+  "tok+eta+rule_t6_b1b4": {
+   "clean": 79.95,
+   "r-h1": 43.95,
+   "r-h2": 42.4,
+   "r-h3": 46.300000000000004
+  },
+  "tok+eta+rule_t6_b1b4+neo": {
+   "clean": 80.4,
+   "r-h1": 44.25,
+   "r-h2": 43.35,
+   "r-h3": 46.150000000000006
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "model": "deits",
+ "dataset": "cbar",
+ "trunk": 4,
+ "shallower": 6,
+ "deeper": 9,
+ "theta": 2.749227523803711,
+ "theta_rule": "0.65 quantile of the main path entropy on the dev images (branch blocks scored above it)",
+ "trunk_best_by_accuracy": "px+b5",
+ "routed_share_at_theta": 0.35,
+ "arm": "rule_t4_b6b9"
+}

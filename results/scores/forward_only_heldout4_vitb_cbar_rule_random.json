@@ -1,0 +1,92 @@
+{
+ "reference": "neo from forward_only_heldout4_vitb_cbar_exit.json",
+ "n_cells": 20,
+ "cells": [
+  "blue_noise_sample-3",
+  "blue_noise_sample-5",
+  "brownish_noise-3",
+  "brownish_noise-5",
+  "caustic_refraction-3",
+  "caustic_refraction-5",
+  "checkerboard_cutout-3",
+  "checkerboard_cutout-5",
+  "cocentric_sine_waves-3",
+  "cocentric_sine_waves-5",
+  "inverse_sparkles-3",
+  "inverse_sparkles-5",
+  "perlin_noise-3",
+  "perlin_noise-5",
+  "plasma_noise-3",
+  "plasma_noise-5",
+  "single_frequency_greyscale-3",
+  "single_frequency_greyscale-5",
+  "sparkles-3",
+  "sparkles-5"
+ ],
+ "mean_30_cells": {
+  "rule_t6_b4b11_random": 69.63250000000001
+ },
+ "clean": {
+  "rule_t6_b4b11_random": 84.35000000000001
+ },
+ "clean_harm": {
+  "rule_t6_b4b11_random": 0.2500000000000142
+ },
+ "warmup_first640": {
+  "rule_t6_b4b11_random": 70.9140625
+ },
+ "per_family_vs_neo": {},
+ "per_cell": {
+  "rule_t6_b4b11_random": {
+   "clean": 84.35000000000001,
+   "blue_noise_sample-3": 79.35,
+   "blue_noise_sample-5": 70.8,
+   "brownish_noise-3": 80.05,
+   "brownish_noise-5": 76.64999999999999,
+   "caustic_refraction-3": 75.35,
+   "caustic_refraction-5": 64.95,
+   "checkerboard_cutout-3": 78.25,
+   "checkerboard_cutout-5": 72.45,
+   "cocentric_sine_waves-3": 62.35000000000001,
+   "cocentric_sine_waves-5": 54.75,
+   "inverse_sparkles-3": 60.0,
+   "inverse_sparkles-5": 34.449999999999996,
+   "perlin_noise-3": 81.95,
+   "perlin_noise-5": 78.14999999999999,
+   "plasma_noise-3": 63.74999999999999,
+   "plasma_noise-5": 54.900000000000006,
+   "single_frequency_greyscale-3": 78.05,
+   "single_frequency_greyscale-5": 67.9,
+   "sparkles-3": 81.6,
+   "sparkles-5": 76.95
+  }
+ },
+ "routed_fraction": {
+  "rule_t6_b4b11_random": {
+   "clean": 0.35693359375,
+   "blue_noise_sample-3": 0.35693359375,
+   "blue_noise_sample-5": 0.35693359375,
+   "brownish_noise-3": 0.35693359375,
+   "brownish_noise-5": 0.35693359375,
+   "caustic_refraction-3": 0.35693359375,
+   "caustic_refraction-5": 0.35693359375,
+   "checkerboard_cutout-3": 0.35693359375,
+   "checkerboard_cutout-5": 0.35693359375,
+   "cocentric_sine_waves-3": 0.35693359375,
+   "cocentric_sine_waves-5": 0.35693359375,
+   "inverse_sparkles-3": 0.35693359375,
+   "inverse_sparkles-5": 0.35693359375,
+   "perlin_noise-3": 0.35693359375,
+   "perlin_noise-5": 0.35693359375,
+   "plasma_noise-3": 0.35693359375,
+   "plasma_noise-5": 0.35693359375,
+   "single_frequency_greyscale-3": 0.35693359375,
+   "single_frequency_greyscale-5": 0.35693359375,
+   "sparkles-3": 0.35693359375,
+   "sparkles-5": 0.35693359375
+  }
+ },
+ "routed_fraction_mean": {
+  "rule_t6_b4b11_random": 0.35693359375
+ }
+}

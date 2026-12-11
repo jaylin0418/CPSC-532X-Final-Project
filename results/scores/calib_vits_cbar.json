@@ -1,0 +1,12 @@
+{
+ "model": "vits",
+ "dataset": "cbar",
+ "trunk": 7,
+ "shallower": 6,
+ "deeper": 11,
+ "theta": 1.653944969177246,
+ "theta_rule": "0.65 quantile of the main path entropy on the dev images (branch blocks scored above it)",
+ "trunk_best_by_accuracy": "px+b8",
+ "routed_share_at_theta": 0.35,
+ "arm": "rule_t7_b6b11"
+}

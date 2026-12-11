@@ -1,0 +1,37 @@
+{
+ "reference": "neo from forward_only_heldout4_vitb_exit.json",
+ "n_cells": 1,
+ "cells": [
+  "impulse_noise-5"
+ ],
+ "mean_30_cells": {
+  "tok+place_b5": 49.2,
+  "rule_t5_b8b9": 52.75
+ },
+ "clean": {
+  "tok+place_b5": null,
+  "rule_t5_b8b9": null
+ },
+ "clean_harm": {},
+ "warmup_first640": {
+  "tok+place_b5": 47.34375,
+  "rule_t5_b8b9": 51.24999999999999
+ },
+ "per_family_vs_neo": {},
+ "per_cell": {
+  "tok+place_b5": {
+   "impulse_noise-5": 49.2
+  },
+  "rule_t5_b8b9": {
+   "impulse_noise-5": 52.75
+  }
+ },
+ "routed_fraction": {
+  "rule_t5_b8b9": {
+   "impulse_noise-5": 0.3359375
+  }
+ },
+ "routed_fraction_mean": {
+  "rule_t5_b8b9": 0.3359375
+ }
+}

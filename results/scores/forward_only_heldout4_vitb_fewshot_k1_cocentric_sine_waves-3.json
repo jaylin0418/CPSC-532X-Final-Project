@@ -1,0 +1,37 @@
+{
+ "reference": "neo from forward_only_heldout4_vitb_cbar_exit.json",
+ "n_cells": 1,
+ "cells": [
+  "cocentric_sine_waves-3"
+ ],
+ "mean_30_cells": {
+  "tok+place_b7": 62.1,
+  "rule_t7_b4b5": 62.7
+ },
+ "clean": {
+  "tok+place_b7": null,
+  "rule_t7_b4b5": null
+ },
+ "clean_harm": {},
+ "warmup_first640": {
+  "tok+place_b7": 63.4375,
+  "rule_t7_b4b5": 63.90625
+ },
+ "per_family_vs_neo": {},
+ "per_cell": {
+  "tok+place_b7": {
+   "cocentric_sine_waves-3": 62.1
+  },
+  "rule_t7_b4b5": {
+   "cocentric_sine_waves-3": 62.7
+  }
+ },
+ "routed_fraction": {
+  "rule_t7_b4b5": {
+   "cocentric_sine_waves-3": 0.30078125
+  }
+ },
+ "routed_fraction_mean": {
+  "rule_t7_b4b5": 0.30078125
+ }
+}

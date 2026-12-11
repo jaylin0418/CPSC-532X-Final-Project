@@ -1,0 +1,12 @@
+{
+ "model": "vitb",
+ "dataset": "sketch",
+ "trunk": 11,
+ "shallower": 1,
+ "deeper": 7,
+ "theta": 2.8116772174835205,
+ "theta_rule": "0.65 quantile of the main path entropy on the dev images (branch blocks scored above it)",
+ "trunk_best_by_accuracy": "px+b11",
+ "routed_share_at_theta": 0.35000000000000003,
+ "arm": "rule_t11_b1b7"
+}

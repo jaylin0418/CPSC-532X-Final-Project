@@ -1,0 +1,817 @@
+{
+ "cells": [
+  "blue_noise_sample-3",
+  "blue_noise_sample-5",
+  "brownish_noise-3",
+  "brownish_noise-5",
+  "caustic_refraction-3",
+  "caustic_refraction-5",
+  "checkerboard_cutout-3",
+  "checkerboard_cutout-5",
+  "cocentric_sine_waves-3",
+  "cocentric_sine_waves-5",
+  "inverse_sparkles-3",
+  "inverse_sparkles-5",
+  "perlin_noise-3",
+  "perlin_noise-5",
+  "plasma_noise-3",
+  "plasma_noise-5",
+  "single_frequency_greyscale-3",
+  "single_frequency_greyscale-5",
+  "sparkles-3",
+  "sparkles-5"
+ ],
+ "theta_quantile": 0.65,
+ "pair": 68.72749999999999,
+ "full_rule": {
+  "trunk": "px+b7",
+  "shallower": "px+b5",
+  "deeper": "px+b11",
+  "theta": 1.3139994144439697,
+  "gain_over_pair": 1.8999999999999915
+ },
+ "pooled_first_n_per_cell": {
+  "16": {
+   "trunk": "px+b7",
+   "shallower": "px+b4",
+   "deeper": "px+b8",
+   "theta": 2.3130834102630615,
+   "gain_over_pair": 1.5049999999999955,
+   "same_as_full": false,
+   "images_used": 320,
+   "own_runs_at_batch_n": true
+  },
+  "32": {
+   "trunk": "px+b7",
+   "shallower": "px+b4",
+   "deeper": "px+b9",
+   "theta": 1.5992364883422852,
+   "gain_over_pair": 1.907500000000013,
+   "same_as_full": false,
+   "images_used": 640,
+   "own_runs_at_batch_n": true
+  },
+  "64": {
+   "trunk": "px+b7",
+   "shallower": "px+b4",
+   "deeper": "px+b6",
+   "theta": 1.5615330934524536,
+   "gain_over_pair": 1.3375000000000057,
+   "same_as_full": false,
+   "images_used": 1280
+  },
+  "128": {
+   "trunk": "px+b7",
+   "shallower": "px+b3",
+   "deeper": "px+b5",
+   "theta": 1.6346474885940552,
+   "gain_over_pair": 1.490000000000009,
+   "same_as_full": false,
+   "images_used": 2560
+  },
+  "192": {
+   "trunk": "px+b7",
+   "shallower": "px+b5",
+   "deeper": "px+b8",
+   "theta": 1.4403884410858154,
+   "gain_over_pair": 1.7350000000000136,
+   "same_as_full": false,
+   "images_used": 3840
+  },
+  "320": {
+   "trunk": "px+b7",
+   "shallower": "px+b5",
+   "deeper": "px+b9",
+   "theta": 1.3909748792648315,
+   "gain_over_pair": 1.960000000000008,
+   "same_as_full": false,
+   "images_used": 6400
+  },
+  "640": {
+   "trunk": "px+b7",
+   "shallower": "px+b5",
+   "deeper": "px+b11",
+   "theta": 1.312245488166809,
+   "gain_over_pair": 1.897500000000008,
+   "same_as_full": true,
+   "images_used": 12800
+  },
+  "1280": {
+   "trunk": "px+b7",
+   "shallower": "px+b5",
+   "deeper": "px+b11",
+   "theta": 1.2742090225219727,
+   "gain_over_pair": 1.90000000000002,
+   "same_as_full": true,
+   "images_used": 25600
+  },
+  "2000": {
+   "trunk": "px+b7",
+   "shallower": "px+b5",
+   "deeper": "px+b11",
+   "theta": 1.3139994144439697,
+   "gain_over_pair": 1.8999999999999915,
+   "same_as_full": true,
+   "images_used": 40000
+  }
+ },
+ "per_cell_first_k_batches": {
+  "1": {
+   "images_per_cell": 64,
+   "gain_over_pair": 1.6925000000000097,
+   "routed_fraction_after_warmup": 0.30033574380165284,
+   "trunk_counts": {
+    "px+b11": 1,
+    "px+b12": 1,
+    "px+b3": 1,
+    "px+b4": 2,
+    "px+b5": 3,
+    "px+b6": 4,
+    "px+b7": 6,
+    "px+b9": 2
+   },
+   "picks": {
+    "blue_noise_sample-3": [
+     "px+b5",
+     "px+b3",
+     "px+b7"
+    ],
+    "blue_noise_sample-5": [
+     "px+b7",
+     "px+b3",
+     "px+b5"
+    ],
+    "brownish_noise-3": [
+     "px+b7",
+     "px+b4",
+     "px+b5"
+    ],
+    "brownish_noise-5": [
+     "px+b6",
+     "px+b3",
+     "px+b5"
+    ],
+    "caustic_refraction-3": [
+     "px+b5",
+     "px+b2",
+     "px+b7"
+    ],
+    "caustic_refraction-5": [
+     "px+b6",
+     "px+b7",
+     "px+b11"
+    ],
+    "checkerboard_cutout-3": [
+     "px+b7",
+     "px+b6",
+     "px+b8"
+    ],
+    "checkerboard_cutout-5": [
+     "px+b9",
+     "px+b6",
+     "px+b7"
+    ],
+    "cocentric_sine_waves-3": [
+     "px+b7",
+     "px+b4",
+     "px+b5"
+    ],
+    "cocentric_sine_waves-5": [
+     "px+b7",
+     "px+b5",
+     "px+b11"
+    ],
+    "inverse_sparkles-3": [
+     "px+b6",
+     "px+b7",
+     "px+b8"
+    ],
+    "inverse_sparkles-5": [
+     "px+b6",
+     "px+b7",
+     "px+b11"
+    ],
+    "perlin_noise-3": [
+     "px+b3",
+     "px+b7",
+     "px+b8"
+    ],
+    "perlin_noise-5": [
+     "px+b4",
+     "px+b6",
+     "px+b9"
+    ],
+    "plasma_noise-3": [
+     "px+b12",
+     "px+b1",
+     "px+b6"
+    ],
+    "plasma_noise-5": [
+     "px+b11",
+     "px+b4",
+     "px+b6"
+    ],
+    "single_frequency_greyscale-3": [
+     "px+b5",
+     "px+b3",
+     "px+b7"
+    ],
+    "single_frequency_greyscale-5": [
+     "px+b4",
+     "px+b1",
+     "px+b6"
+    ],
+    "sparkles-3": [
+     "px+b7",
+     "px+b1",
+     "px+b3"
+    ],
+    "sparkles-5": [
+     "px+b9",
+     "px+b6",
+     "px+b7"
+    ]
+   },
+   "theta": {
+    "blue_noise_sample-3": 1.0991086959838867,
+    "blue_noise_sample-5": 1.5107611417770386,
+    "brownish_noise-3": 0.9983292818069458,
+    "brownish_noise-5": 1.0441540479660034,
+    "caustic_refraction-3": 1.4984855651855469,
+    "caustic_refraction-5": 1.9863165616989136,
+    "checkerboard_cutout-3": 0.8905420303344727,
+    "checkerboard_cutout-5": 1.6034642457962036,
+    "cocentric_sine_waves-3": 2.161687135696411,
+    "cocentric_sine_waves-5": 2.531115770339966,
+    "inverse_sparkles-3": 1.8432996273040771,
+    "inverse_sparkles-5": 4.0790276527404785,
+    "perlin_noise-3": 1.0616799592971802,
+    "perlin_noise-5": 1.0396089553833008,
+    "plasma_noise-3": 2.2012696266174316,
+    "plasma_noise-5": 2.749976634979248,
+    "single_frequency_greyscale-3": 1.0719393491744995,
+    "single_frequency_greyscale-5": 1.4855284690856934,
+    "sparkles-3": 0.9970805048942566,
+    "sparkles-5": 1.1468265056610107
+   },
+   "same_trunk_as_full": 0.3
+  },
+  "2": {
+   "images_per_cell": 128,
+   "gain_over_pair": 1.6225000000000023,
+   "routed_fraction_after_warmup": 0.287232905982906,
+   "trunk_counts": {
+    "px+b1": 1,
+    "px+b11": 1,
+    "px+b3": 1,
+    "px+b5": 4,
+    "px+b6": 4,
+    "px+b7": 6,
+    "px+b8": 2,
+    "px+b9": 1
+   },
+   "picks": {
+    "blue_noise_sample-3": [
+     "px+b7",
+     "px+b3",
+     "px+b4"
+    ],
+    "blue_noise_sample-5": [
+     "px+b5",
+     "px+b7",
+     "px+b8"
+    ],
+    "brownish_noise-3": [
+     "px+b5",
+     "px+b1",
+     "px+b7"
+    ],
+    "brownish_noise-5": [
+     "px+b5",
+     "px+b3",
+     "px+b6"
+    ],
+    "caustic_refraction-3": [
+     "px+b7",
+     "px+b2",
+     "px+b3"
+    ],
+    "caustic_refraction-5": [
+     "px+b7",
+     "px+b6",
+     "px+b11"
+    ],
+    "checkerboard_cutout-3": [
+     "px+b9",
+     "px+b6",
+     "px+b7"
+    ],
+    "checkerboard_cutout-5": [
+     "px+b8",
+     "px+b5",
+     "px+b9"
+    ],
+    "cocentric_sine_waves-3": [
+     "px+b7",
+     "px+b5",
+     "px+b6"
+    ],
+    "cocentric_sine_waves-5": [
+     "px+b7",
+     "px+b5",
+     "px+b11"
+    ],
+    "inverse_sparkles-3": [
+     "px+b6",
+     "px+b2",
+     "px+b7"
+    ],
+    "inverse_sparkles-5": [
+     "px+b6",
+     "px+b7",
+     "px+b11"
+    ],
+    "perlin_noise-3": [
+     "px+b3",
+     "px+b1",
+     "px+b8"
+    ],
+    "perlin_noise-5": [
+     "px+b1",
+     "px+b3",
+     "px+b4"
+    ],
+    "plasma_noise-3": [
+     "px+b11",
+     "px+b1",
+     "px+b6"
+    ],
+    "plasma_noise-5": [
+     "px+b5",
+     "px+b2",
+     "px+b11"
+    ],
+    "single_frequency_greyscale-3": [
+     "px+b6",
+     "px+b5",
+     "px+b8"
+    ],
+    "single_frequency_greyscale-5": [
+     "px+b6",
+     "px+b1",
+     "px+b2"
+    ],
+    "sparkles-3": [
+     "px+b7",
+     "px+b4",
+     "px+b8"
+    ],
+    "sparkles-5": [
+     "px+b8",
+     "px+b7",
+     "px+b9"
+    ]
+   },
+   "theta": {
+    "blue_noise_sample-3": 1.1422080993652344,
+    "blue_noise_sample-5": 1.4144065380096436,
+    "brownish_noise-3": 1.0541523694992065,
+    "brownish_noise-5": 1.2661442756652832,
+    "caustic_refraction-3": 1.5534073114395142,
+    "caustic_refraction-5": 2.0989997386932373,
+    "checkerboard_cutout-3": 1.1660221815109253,
+    "checkerboard_cutout-5": 1.5449233055114746,
+    "cocentric_sine_waves-3": 1.80291748046875,
+    "cocentric_sine_waves-5": 2.5406978130340576,
+    "inverse_sparkles-3": 2.3095619678497314,
+    "inverse_sparkles-5": 4.125335693359375,
+    "perlin_noise-3": 1.0592116117477417,
+    "perlin_noise-5": 1.0626922845840454,
+    "plasma_noise-3": 2.264699697494507,
+    "plasma_noise-5": 2.6481194496154785,
+    "single_frequency_greyscale-3": 1.0881348848342896,
+    "single_frequency_greyscale-5": 1.594736933708191,
+    "sparkles-3": 0.8173280954360962,
+    "sparkles-5": 1.1801613569259644
+   },
+   "same_trunk_as_full": 0.3
+  },
+  "3": {
+   "images_per_cell": 192,
+   "gain_over_pair": 1.6325000000000074,
+   "routed_fraction_after_warmup": 0.31993915929203537,
+   "trunk_counts": {
+    "px+b11": 2,
+    "px+b3": 2,
+    "px+b5": 2,
+    "px+b6": 3,
+    "px+b7": 8,
+    "px+b8": 3
+   },
+   "picks": {
+    "blue_noise_sample-3": [
+     "px+b7",
+     "px+b3",
+     "px+b4"
+    ],
+    "blue_noise_sample-5": [
+     "px+b6",
+     "px+b5",
+     "px+b8"
+    ],
+    "brownish_noise-3": [
+     "px+b7",
+     "px+b1",
+     "px+b3"
+    ],
+    "brownish_noise-5": [
+     "px+b5",
+     "px+b6",
+     "px+b8"
+    ],
+    "caustic_refraction-3": [
+     "px+b5",
+     "px+b3",
+     "px+b7"
+    ],
+    "caustic_refraction-5": [
+     "px+b7",
+     "px+b6",
+     "px+b11"
+    ],
+    "checkerboard_cutout-3": [
+     "px+b8",
+     "px+b7",
+     "px+b9"
+    ],
+    "checkerboard_cutout-5": [
+     "px+b8",
+     "px+b6",
+     "px+b7"
+    ],
+    "cocentric_sine_waves-3": [
+     "px+b7",
+     "px+b4",
+     "px+b5"
+    ],
+    "cocentric_sine_waves-5": [
+     "px+b7",
+     "px+b4",
+     "px+b11"
+    ],
+    "inverse_sparkles-3": [
+     "px+b6",
+     "px+b2",
+     "px+b7"
+    ],
+    "inverse_sparkles-5": [
+     "px+b7",
+     "px+b5",
+     "px+b11"
+    ],
+    "perlin_noise-3": [
+     "px+b3",
+     "px+b4",
+     "px+b8"
+    ],
+    "perlin_noise-5": [
+     "px+b3",
+     "px+b1",
+     "px+b4"
+    ],
+    "plasma_noise-3": [
+     "px+b11",
+     "px+b6",
+     "px+b8"
+    ],
+    "plasma_noise-5": [
+     "px+b11",
+     "px+b1",
+     "px+b5"
+    ],
+    "single_frequency_greyscale-3": [
+     "px+b7",
+     "px+b5",
+     "px+b8"
+    ],
+    "single_frequency_greyscale-5": [
+     "px+b6",
+     "px+b2",
+     "px+b8"
+    ],
+    "sparkles-3": [
+     "px+b7",
+     "px+b1",
+     "px+b4"
+    ],
+    "sparkles-5": [
+     "px+b8",
+     "px+b4",
+     "px+b9"
+    ]
+   },
+   "theta": {
+    "blue_noise_sample-3": 0.8824489712715149,
+    "blue_noise_sample-5": 1.2350318431854248,
+    "brownish_noise-3": 1.033521056175232,
+    "brownish_noise-5": 1.1292260885238647,
+    "caustic_refraction-3": 1.248840570449829,
+    "caustic_refraction-5": 1.6374342441558838,
+    "checkerboard_cutout-3": 1.0321708917617798,
+    "checkerboard_cutout-5": 1.1798533201217651,
+    "cocentric_sine_waves-3": 1.7392959594726562,
+    "cocentric_sine_waves-5": 2.172837734222412,
+    "inverse_sparkles-3": 2.047402858734131,
+    "inverse_sparkles-5": 4.152804374694824,
+    "perlin_noise-3": 0.7683147192001343,
+    "perlin_noise-5": 0.9815581440925598,
+    "plasma_noise-3": 2.069286823272705,
+    "plasma_noise-5": 2.3973116874694824,
+    "single_frequency_greyscale-3": 0.9385359883308411,
+    "single_frequency_greyscale-5": 1.5192674398422241,
+    "sparkles-3": 0.7861607670783997,
+    "sparkles-5": 1.0016021728515625
+   },
+   "same_trunk_as_full": 0.4
+  },
+  "5": {
+   "images_per_cell": 320,
+   "gain_over_pair": 1.6474999999999937,
+   "routed_fraction_after_warmup": 0.3336607142857143,
+   "trunk_counts": {
+    "px+b11": 2,
+    "px+b2": 1,
+    "px+b3": 1,
+    "px+b4": 1,
+    "px+b5": 1,
+    "px+b6": 1,
+    "px+b7": 8,
+    "px+b8": 5
+   },
+   "picks": {
+    "blue_noise_sample-3": [
+     "px+b7",
+     "px+b4",
+     "px+b5"
+    ],
+    "blue_noise_sample-5": [
+     "px+b7",
+     "px+b5",
+     "px+b8"
+    ],
+    "brownish_noise-3": [
+     "px+b4",
+     "px+b1",
+     "px+b7"
+    ],
+    "brownish_noise-5": [
+     "px+b5",
+     "px+b4",
+     "px+b6"
+    ],
+    "caustic_refraction-3": [
+     "px+b8",
+     "px+b2",
+     "px+b5"
+    ],
+    "caustic_refraction-5": [
+     "px+b7",
+     "px+b5",
+     "px+b11"
+    ],
+    "checkerboard_cutout-3": [
+     "px+b8",
+     "px+b7",
+     "px+b9"
+    ],
+    "checkerboard_cutout-5": [
+     "px+b8",
+     "px+b7",
+     "px+b11"
+    ],
+    "cocentric_sine_waves-3": [
+     "px+b7",
+     "px+b6",
+     "px+b8"
+    ],
+    "cocentric_sine_waves-5": [
+     "px+b8",
+     "px+b5",
+     "px+b11"
+    ],
+    "inverse_sparkles-3": [
+     "px+b6",
+     "px+b3",
+     "px+b7"
+    ],
+    "inverse_sparkles-5": [
+     "px+b7",
+     "px+b6",
+     "px+b11"
+    ],
+    "perlin_noise-3": [
+     "px+b3",
+     "px+b4",
+     "px+b8"
+    ],
+    "perlin_noise-5": [
+     "px+b2",
+     "px+b1",
+     "px+b5"
+    ],
+    "plasma_noise-3": [
+     "px+b11",
+     "px+b6",
+     "px+b8"
+    ],
+    "plasma_noise-5": [
+     "px+b11",
+     "px+b5",
+     "px+b7"
+    ],
+    "single_frequency_greyscale-3": [
+     "px+b7",
+     "px+b2",
+     "px+b5"
+    ],
+    "single_frequency_greyscale-5": [
+     "px+b7",
+     "px+b1",
+     "px+b2"
+    ],
+    "sparkles-3": [
+     "px+b7",
+     "px+b1",
+     "px+b3"
+    ],
+    "sparkles-5": [
+     "px+b8",
+     "px+b4",
+     "px+b7"
+    ]
+   },
+   "theta": {
+    "blue_noise_sample-3": 0.8040916323661804,
+    "blue_noise_sample-5": 1.269592046737671,
+    "brownish_noise-3": 0.8756206035614014,
+    "brownish_noise-5": 0.9873258471488953,
+    "caustic_refraction-3": 1.1804003715515137,
+    "caustic_refraction-5": 1.7239683866500854,
+    "checkerboard_cutout-3": 0.9852028489112854,
+    "checkerboard_cutout-5": 1.0680651664733887,
+    "cocentric_sine_waves-3": 1.7594003677368164,
+    "cocentric_sine_waves-5": 2.336851119995117,
+    "inverse_sparkles-3": 2.107067823410034,
+    "inverse_sparkles-5": 4.166874408721924,
+    "perlin_noise-3": 0.6946028470993042,
+    "perlin_noise-5": 0.8926185369491577,
+    "plasma_noise-3": 1.9542104005813599,
+    "plasma_noise-5": 2.323192596435547,
+    "single_frequency_greyscale-3": 0.8778928518295288,
+    "single_frequency_greyscale-5": 1.310240387916565,
+    "sparkles-3": 0.7303853034973145,
+    "sparkles-5": 0.8892608880996704
+   },
+   "same_trunk_as_full": 0.4
+  },
+  "10": {
+   "images_per_cell": 640,
+   "gain_over_pair": 1.2450000000000045,
+   "routed_fraction_after_warmup": 0.35099264705882355,
+   "trunk_counts": {
+    "px+b11": 2,
+    "px+b4": 3,
+    "px+b5": 2,
+    "px+b7": 10,
+    "px+b8": 2,
+    "px+b9": 1
+   },
+   "picks": {
+    "blue_noise_sample-3": [
+     "px+b7",
+     "px+b4",
+     "px+b8"
+    ],
+    "blue_noise_sample-5": [
+     "px+b7",
+     "px+b5",
+     "px+b8"
+    ],
+    "brownish_noise-3": [
+     "px+b4",
+     "px+b2",
+     "px+b7"
+    ],
+    "brownish_noise-5": [
+     "px+b5",
+     "px+b4",
+     "px+b6"
+    ],
+    "caustic_refraction-3": [
+     "px+b7",
+     "px+b2",
+     "px+b5"
+    ],
+    "caustic_refraction-5": [
+     "px+b5",
+     "px+b8",
+     "px+b11"
+    ],
+    "checkerboard_cutout-3": [
+     "px+b9",
+     "px+b7",
+     "px+b8"
+    ],
+    "checkerboard_cutout-5": [
+     "px+b8",
+     "px+b7",
+     "px+b11"
+    ],
+    "cocentric_sine_waves-3": [
+     "px+b7",
+     "px+b6",
+     "px+b11"
+    ],
+    "cocentric_sine_waves-5": [
+     "px+b7",
+     "px+b6",
+     "px+b11"
+    ],
+    "inverse_sparkles-3": [
+     "px+b7",
+     "px+b5",
+     "px+b6"
+    ],
+    "inverse_sparkles-5": [
+     "px+b7",
+     "px+b3",
+     "px+b6"
+    ],
+    "perlin_noise-3": [
+     "px+b4",
+     "px+b5",
+     "px+b8"
+    ],
+    "perlin_noise-5": [
+     "px+b4",
+     "px+b1",
+     "px+b7"
+    ],
+    "plasma_noise-3": [
+     "px+b11",
+     "px+b6",
+     "px+b7"
+    ],
+    "plasma_noise-5": [
+     "px+b11",
+     "px+b5",
+     "px+b7"
+    ],
+    "single_frequency_greyscale-3": [
+     "px+b7",
+     "px+b5",
+     "px+b8"
+    ],
+    "single_frequency_greyscale-5": [
+     "px+b7",
+     "px+b2",
+     "px+b5"
+    ],
+    "sparkles-3": [
+     "px+b7",
+     "px+b3",
+     "px+b4"
+    ],
+    "sparkles-5": [
+     "px+b8",
+     "px+b4",
+     "px+b7"
+    ]
+   },
+   "theta": {
+    "blue_noise_sample-3": 0.7530685067176819,
+    "blue_noise_sample-5": 1.1610338687896729,
+    "brownish_noise-3": 0.7654115557670593,
+    "brownish_noise-5": 0.9332391023635864,
+    "caustic_refraction-3": 1.0452179908752441,
+    "caustic_refraction-5": 1.7984449863433838,
+    "checkerboard_cutout-3": 0.8592408299446106,
+    "checkerboard_cutout-5": 1.015492558479309,
+    "cocentric_sine_waves-3": 1.7494800090789795,
+    "cocentric_sine_waves-5": 2.4558448791503906,
+    "inverse_sparkles-3": 1.975862741470337,
+    "inverse_sparkles-5": 4.166293144226074,
+    "perlin_noise-3": 0.6734227538108826,
+    "perlin_noise-5": 0.849672794342041,
+    "plasma_noise-3": 1.656248927116394,
+    "plasma_noise-5": 2.202301025390625,
+    "single_frequency_greyscale-3": 0.870955228805542,
+    "single_frequency_greyscale-5": 1.2518928050994873,
+    "sparkles-3": 0.6612426042556763,
+    "sparkles-5": 0.8286322355270386
+   },
+   "same_trunk_as_full": 0.5
+  }
+ },
+ "note": "labels are used only to score; the rule sees logits only. The selection pass costs 12 extra forward passes on the sample (one per candidate block)."
+}

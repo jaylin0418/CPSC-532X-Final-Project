@@ -1,0 +1,37 @@
+{
+ "reference": "neo from forward_only_heldout4_vitb_cbar_exit.json",
+ "n_cells": 1,
+ "cells": [
+  "caustic_refraction-3"
+ ],
+ "mean_30_cells": {
+  "tok+place_b5": 75.3,
+  "rule_t5_b3b7": 76.35
+ },
+ "clean": {
+  "tok+place_b5": null,
+  "rule_t5_b3b7": null
+ },
+ "clean_harm": {},
+ "warmup_first640": {
+  "tok+place_b5": 77.8125,
+  "rule_t5_b3b7": 78.90625
+ },
+ "per_family_vs_neo": {},
+ "per_cell": {
+  "tok+place_b5": {
+   "caustic_refraction-3": 75.3
+  },
+  "rule_t5_b3b7": {
+   "caustic_refraction-3": 76.35
+  }
+ },
+ "routed_fraction": {
+  "rule_t5_b3b7": {
+   "caustic_refraction-3": 0.31005859375
+  }
+ },
+ "routed_fraction_mean": {
+  "rule_t5_b3b7": 0.31005859375
+ }
+}

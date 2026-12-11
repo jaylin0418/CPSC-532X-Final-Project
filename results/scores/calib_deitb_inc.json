@@ -1,0 +1,12 @@
+{
+ "model": "deitb",
+ "dataset": "inc",
+ "trunk": 6,
+ "shallower": 7,
+ "deeper": 8,
+ "theta": 2.420544385910034,
+ "theta_rule": "0.65 quantile of the main path entropy on the dev images (branch blocks scored above it)",
+ "trunk_best_by_accuracy": "px+b6",
+ "routed_share_at_theta": 0.35000000000000003,
+ "arm": "rule_t6_b7b8"
+}

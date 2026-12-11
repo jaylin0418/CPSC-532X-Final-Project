@@ -1,0 +1,581 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage{hyperref}
+\usepackage[preprint]{icml2026}
+\hypersetup{pdfsubject={CPSC 532X course report}}
+\makeatletter\renewcommand{\ICML@preprint}{}\makeatother
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage[capitalize,noabbrev]{cleveref}
+\usepackage{placeins}  % no per-section barrier: it ejected a page whenever a float was still deferred at a section start
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\raggedbottom  % no stretched vertical gaps from flush-bottom column balancing
+
+% Every result number in this report is a macro from paper/numbers.tex (paper/make_numbers.py <- results/paper_numbers.json <- results/scores/).
+\newcommand{\tok}{TokAlign}
+\newcommand{\layer}{LayerAlign}
+\newcommand{\neo}{NEO}
+\newcommand{\pt}{\,pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 4pt}  % space between a top float and the text (template default 20pt)
+\input{../numbers}  % every result number as a macro, written by paper/make_numbers.py
+
+\icmltitlerunning{Entropy Decides Where to Align: Gradient-Free Test-Time Adaptation of Frozen ViTs}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Entropy Decides Where to Align:\texorpdfstring{\\}{ }Gradient-Free Test-Time Adaptation of Frozen Vision Transformers}
+
+\begin{icmlauthorlist}
+\icmlauthor{Jie Lin}{ubc}
+\end{icmlauthorlist}
+
+\icmlaffiliation{ubc}{Department of Computer Science, University of British Columbia, Vancouver, Canada}
+\icmlcorrespondingauthor{Jie Lin}{jlin3@cs.ubc.ca}
+\icmlkeywords{test-time adaptation, adaptive computation, distribution shift, vision transformers}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{CPSC 532X course project report, 2026W1.}
+
+\begin{abstract}
+Test-time adaptation (TTA) adapts a deployed vision transformer (ViT) to a shifted test stream without labels. The cheapest methods re-estimate statistics in closed form but fix their \textbf{\textit{placements}} by convention, sometimes judge a shift by its \textbf{\textit{drift}} from the source, and give every image a \textbf{\textit{uniform treatment}}. To find where to align, we first place one closed-form whitening-and-recoloring alignment at the pixels of a frozen ViT (\tok{}), and then try the same alignment after each block (\layer{}) on top of it, which can help or hurt, depending on the block. Every path still ends with \neo{}, which re-centers the head input. Our label-free calibration therefore works in two parts. \textbf{\textit{Main-block selection}} keeps \tok{} and picks the \layer{} block of the main path by the prediction entropy, not by the drift. \textbf{\textit{Branch selection}} replaces the uniform treatment: only uncertain (high-entropy) images also run two extra branches, each with \layer{} after another block, and their three predictions are averaged, weighted by confidence. The entropy also picks the two branch blocks, those that lower it the most on uncertain images. Without gradients, this cascade gains \pn{rl.h.inc.b4b11.gainneo} over \neo{} for ViT-B/16 on the ImageNet-C test set and \pn{rl.h.inc.b4b11.cleand} on its clean images, at \pn{rl.macs.b4b11} GMACs per image against \pn{rl.macs.neo} for \neo{}.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+Test-time adaptation (TTA) updates a deployed classifier on an unlabeled test stream whose distribution shifts \citep{tent2021}. A frozen vision transformer (ViT) can be corrected in closed form at the pixel patches, at the intermediate patch tokens or at the head input, which \neo{} re-centers \citep{neo2026}.
+
+Three gaps remain. First, such methods fix their placements by convention, and no study we know of compares a closed-form alignment at each depth. Second, some judge a shift by its \emph{drift}, the distance of the statistics from the source, as PEA does to decide when to reset \citep{pea2026}, but the drift need not show where correction helps. Third, they treat all images alike, though extra correction is most likely to help where the model is uncertain.
+
+We address all three with one label-free signal, the model's prediction entropy. To find where to align, we try the same whitening-and-recoloring alignment at every depth of a frozen ViT: at the pixel patches (\textit{\tok{}}) and after any block (\textit{\layer{}}). A label-free calibration then works in two steps. For \textit{main-block selection}, instead of judging by the drift, we rank by mean entropy the 12 main-path candidates without branches (\cref{fig:depth}): \textit{\tok{}} without \textit{\layer{}} or with it after block $k\in\{1,\dots,11\}$, each still ending with \neo{} at the head. The lowest-entropy one becomes the \emph{main path}. On the calibration set of ImageNet-C and ImageNet-$\overline{\text{C}}$, it is the most accurate on half of the 8 model-corruption pairs (four models on ImageNet-C and ImageNet-$\overline{\text{C}}$) and within 0.5 points on all (\cref{tab:across}). For \textit{branch selection}, instead of treating all images alike, we give extra computation only to uncertain images, whose main-path entropy is above $\theta$, the value exceeded by 35\% of the calibration set. On these images, we pick the two other blocks whose branches, with \textit{\layer{}} after each, lower the entropy most when averaged with the main path. At test time, an image above $\theta$ also runs these branches, and its three predictions are averaged, weighted toward the more confident ones. Our contributions are as follows:
+
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\topsep}{2pt}\setlength{\parsep}{0pt}
+\item \textbf{Entropy decides where to align a frozen ViT.} Every path includes \textit{\tok{}}, which, added to \neo{}, gains on \pn{tok.d.win.corr.n} of the \pn{sig.corr.n} model-corruption pairs of the calibration set (\cref{fig:depthfam}b). The main path places \textit{\layer{}} after the lowest-entropy block, not by convention, and the most accurate block there lies between 4 and 8 on all \pn{sig.mid.corr.n} (\cref{app:signal}). On the test sets, this path gains \pn{ax.main8.lo} to \pn{ax.main8.hi} over \neo{} on every model-corruption pair.
+\item \textbf{A label-free calibration and a cascade for uncertain images.} The calibration picks the main block, both branch blocks and $\theta$ without labels. Only images above $\theta$ run both branches, which add \pn{ax.br8.lo} to \pn{ax.br8.hi} points to the main path on every model-corruption pair, at \pn{rl.macs.b4b11} GMACs per ViT-B/16 image versus \pn{rl.macs.neo} for \neo{}.
+\item \textbf{Gradient-free and above ETA on corruptions.} The full cascade exceeds ETA with \neo{} by \pn{ax.vseta.lo} to \pn{ax.vseta.hi} on all 8 model-corruption pairs and by \pn{rl.st.cont.cascade.vs.etaneo} for \mbox{ViT-B/16} on a continual ImageNet-C stream.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=3.25in]{../figures/depth_curve.pdf}
+\caption{\textbf{Where to align a frozen ViT-B/16, and how the entropy finds it.} Each point is a main-path candidate on the calibration set: \neo{} at the head with \tok{}, without \layer{} (none) or with it after block $k$, and no branches. (a)~Top-1 gain over \neo{} alone (labels used only as a check). (b)~Mean entropy, without labels. For each benchmark, a dotted line joins the most accurate candidate (star) and the lowest-entropy one (circle).}
+\label{fig:depth}
+\end{figure}
+
+\section{Related Work}
+\label{sec:related}
+\paragraph{Where to adapt.} Surgical fine-tuning, layer-wise auto-weighting and GALA choose which layers a gradient updates \citep{surgical2023,layerwise2024,gala2025}, ZOTTA uses a zeroth-order search \citep{zotta2026}, and Hi-Vec picks a classifier head per batch by gradient norm \citep{hivec2026}. Each updates parameters, but we try a closed-form alignment at every depth of a frozen model.
+
+\paragraph{Gradient-free test-time adaptation.} The oldest line re-estimates normalization statistics \citep{schneider2020,aqr2025,quar2026}, and LinearTCA, CFA and CAFe align output or penultimate features \citep{tca2025,cfa2022,cafe2023}. T3A and LAME adjust the classifier \citep{t3a2021,lame2022}. PEA aligns covariances after every block in two passes \citep{pea2026}, and FOA evolves prompts \citep{foa2024}. These fix their placements by convention, while we test every depth.
+
+\paragraph{Gradient-based TTA, cascades and test-time ensembles.} Tent, ETA and SAR update normalization parameters by backpropagating the prediction entropy \citep{tent2021,eata2022,sar2023}, and ActMAD matches activations at several layers by gradient \citep{actmad2023}. Early exits and adaptive ViTs skip computation on easy inputs, tokens or layers \citep{branchynet2016,msdnet2018,dynamicvit2021,adavit2022,avit2022}. Cascades pass uncertain inputs on to other models \citep{committees2022}, and test-time ensembles average augmented views \citep{ttaagg2021}. Our branches instead give an uncertain image further corrections at other depths of the same frozen model.
+
+\section{Method}
+\label{sec:method}
+\paragraph{Task.} A frozen ViT classifies a stream of unlabeled test batches of 64 images, each cut into 196 patches. We write $x\in\mathbb{R}^{768}$ for a normalized $16{\times}16{\times}3$ pixel patch and $h$ for the head input. One forward pass over 3{,}000 unlabeled clean validation images gives the source statistics at 12 \emph{placements} $k$: the mean and covariance $(\mu_s^{(k)},\Sigma_s^{(k)})$ of the pixel patches ($k{=}0$) and of the patch tokens after block $k\le 11$. No step of the method uses a gradient or a label, and no test image sets any block, threshold or hyperparameter (\cref{app:procedure}). The running statistics restart at the given start of each \emph{domain} during inference (for corruptions, one type at one severity), except on streams (\cref{app:sets}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=6.75in]{../figures/overview.pdf}
+\caption{\textbf{The calibrated cascade.} (a)~Calibration, once, on the unlabeled ImageNet-C calibration set (ViT-B/16). 1.~The lowest-entropy candidate gives the main block. 2.~Among the branch pairs (darker: lower entropy), the outlined pair, whose confidence-weighted average with the main path has the lowest entropy on the 35\% least confident images ($H>\theta$), gives the branches. (b)~Deployment: an uncertain image ($H>\theta$) also runs the two branches (dashed box), and the three predictions are averaged by confidence.}
+\label{fig:overview}
+\end{figure*}
+
+\subsection{One alignment at any depth}
+\label{sec:map}
+To correct a shift at any depth, we use one closed-form alignment, the whitening and recoloring of CORAL \citep{coral2016} with a prior from the clean source images. It can act at any placement $k$. At $k{=}0$, \emph{\tok{}} maps the pixel patches before the network. At $k=1,\dots,11$, \emph{\layer{}} maps the 196 patch tokens after block $k$, not the class token that the head reads, which picks up the correction in later blocks (hence $k\le 11$). During inference, the alignment at $k$ accumulates the mean $m_t^{(k)}$ and covariance $\Sigma_t^{(k)}$ of its vectors in the domain. The prior always shrinks $\Sigma_t^{(k)}$ toward the source covariance, more so early in a domain:
+\begin{equation}
+\hat\Sigma^{(k)} = (1-\lambda)\,\frac{n\,\Sigma_t^{(k)} + n_0\,\Sigma_s^{(k)}}{n+n_0} + \lambda\,\Sigma_s^{(k)} ,
+\label{eq:shrink}
+\end{equation}
+where $n$ is the number of vectors seen so far, $n_0$ four images' worth and $\lambda{=}0.1$. Each vector $x$ at placement $k$ is then whitened with the shifted statistics and recolored with the clean ones, toward the source mean and covariance:
+\begin{equation}
+x' = (\Sigma_s^{(k)})^{1/2}\,(\hat\Sigma^{(k)})^{-1/2}\,(x - m_t^{(k)}) + \mu_s^{(k)} .
+\label{eq:map}
+\end{equation}
+
+\subsection{The cascade}
+\label{sec:stack}
+\label{sec:exit}
+At test time, every image runs the \emph{main path}: \tok{} at the pixels, \layer{} after the \emph{main block} $b$, and \neo{}, which re-centers the head input $h$ by subtracting its running mean $\bar h_t$. An image whose prediction entropy $H$ is at most a threshold $\theta$ is confident and stops there, since extra branches would add little to it. An \emph{uncertain} image, with $H>\theta$, also runs two \emph{extra branches}, each the main path with its \layer{} moved from block $b$ to block $a_1$ or $a_2$, with $a_1<a_2$ (\cref{fig:overview}b, \cref{alg:stack}). Its three predictions $p_a$, $a\in\{b,a_1,a_2\}$, are averaged with weights $w_a\propto\exp(-H_a)$, where $H_a$ is the entropy of $p_a$, so the most confident one counts most.
+
+\subsection{Main-block and branch selection}
+\label{sec:calib}
+Before deployment, a label-free calibration fixes $b$, $\theta$, $a_1$ and $a_2$ once, from unlabeled calibration set images, by default all \pn{sp.dev} per domain, ideally of the test shifts (other corruptions also work, \cref{app:shifts}). It runs the 12 \emph{candidates} for the main path on these images, \tok{} without \layer{} or with it after block $k\le 11$, as at test time but without branches, one pass each, and saves their predictions. First, \emph{main-block selection} takes the block of the most confident candidate, the one with the lowest mean entropy.
+
+Then \emph{branch selection} sets $\theta$ and the branch blocks. The share of images that run the branches is the one tunable parameter, trading accuracy against computation. At 35\% for every model and shift, $\theta$ is the 0.65 quantile of the main-path entropy on the calibration set, and the test images use the same $\theta$. On the calibration images above $\theta$, the saved predictions approximate the cascade for every branch pair (any two other candidate blocks), and the branch pair with the lowest mean entropy gives the \emph{branch blocks} (ViT-B/16 on ImageNet-C: $b{=}6$, $\theta{=}\pn{rl.ss.inc.theta65}$\,nat, blocks 4 and 11). The candidates' statistics cover all images, whereas at test time, to save computation, each branch's \neo{} mean, and the \layer{} of a branch deeper than $b$, see only the uncertain images. This approximation assumes that the statistics over the uncertain images are close to those over all images (\cref{app:picks}). Deployment keeps $b$, $\theta$, $a_1$ and $a_2$ fixed for every domain, and only the running statistics restart. \Cref{sec:results} tests both selections and the cascade they build.
+
+\section{Results}
+\label{sec:results}
+\paragraph{Setup.} ImageNet-C \citep{imagenetc2019} has 15 corruptions and ImageNet-$\overline{\text{C}}$ \citep{mintun2021} 10 dissimilar ones, all used at severities 3 and 5. Both benchmarks corrupt the same ImageNet validation images, \pn{sp.dev} \emph{calibration} and \pn{sp.test} \emph{test} originals in every domain, disjoint from each other and from the \pn{sp.src} clean source images (\cref{tab:data}). The test set holds \pn{sp.inc.test.ver} corrupted images on ImageNet-C and \pn{sp.cbar.test.ver} on ImageNet-$\overline{\text{C}}$, and its uncorrupted originals form the \emph{clean domain} (\cref{app:datasplits}). The method reads no label of either set. We use the timm AugReg ViT-B/16 and ViT-S/16 \citep{augreg2022,timm} and DeiT-B/16 and DeiT-S/16 \citep{deit2021}, which give \pn{sig.corr.n} model-corruption pairs. Each number comes from one run: \textbf{top-1} (\%) over domains, \textbf{gains} in points and the share of \textbf{uncertain} images. ImageNet-R \citep{imagenetr2021} and ImageNet-Sketch \citep{sketch2019} (Sketch) are split at random into three calibration and three test \emph{subsets} of 2{,}000 images, with results in the appendix (\cref{tab:natural}).
+
+\paragraph{The entropy finds the main block.} On the ImageNet-C calibration set, the mean prediction entropy of the 12 main-path candidates tracks their accuracy (\cref{fig:depth}b, Spearman \pn{sc.inc.lf.trunk.rho} for ViT-B/16), and its minimum marks the most accurate block, in line with MECA, which tunes correlation alignment to minimize target entropy \citep{meca2018}. The drift instead points mainly to the early blocks, where \layer{} hurts. Placing \layer{} after the block with the largest drift gains \pn{ts.sel.drifttok.bench.gain} over \neo{}, against \pn{ts.d.gain.twosite} for the lowest-entropy block 6 (\cref{app:drift}). On the calibration set, \layer{} adds nothing to \tok{} on noise after any block, whereas after one of blocks 4 to 7 it adds up to \pn{cf.add.hi} on blur, weather and digital~corruptions~\mbox{(\cref{fig:depthfam})}.
+
+\begin{table}[t]
+\caption{\textbf{The calibrated cascade on the test set} (ViT-B/16, no gradients, blocks and $\theta$ from the ImageNet-C calibration set). Rows 3 and 4: the main path and the cascade. Lower rows: one branch only, or the branches on random images. Top-1 \% on ImageNet-C (C), on ImageNet-$\overline{\text{C}}$ ($\overline{\text{C}}$) with the same blocks and on the clean domain. Uncertain: share of C images that run the branches, by entropy above $\theta=\pn{rl.ss.inc.theta65}$\,nat (the 0.65 quantile on the calibration set) or at random (on $\overline{\text{C}}$: \pn{rl.h.cbar.b4b11.routed}\% and \pn{rl.ctl.cbar.random.routed}\%). GMACs: per image (\cref{app:settings}). Bold: the best of each top-1 column.}
+\label{tab:exit}
+\vskip 0.05in
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}l rrr rr@{}}
+\toprule
+ & \multicolumn{3}{c}{top-1 \%} & \multicolumn{2}{c}{cost} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+ & C & $\overline{\text{C}}$ & clean & uncertain & GMACs \\
+\midrule
+\neo{} & \pn{ex.h.inc.neo} & \pn{ex.h.cb.neo} & \pn{ex.h.clean.neo} & 0\% & \pn{rl.macs.neo} \\
+\quad $+$ \tok{} & \pn{ex.h.inc.tok} & \pn{ex.h.cb.tok} & \pn{ex.h.clean.tok} & 0\% & \pn{rl.macs.tok} \\
+\quad $+$ \layer{} after 6 & \pn{ex.h.inc.pair} & \pn{ex.h.cb.pair} & \pn{ex.h.clean.pair} & 0\% & \pn{rl.macs.pair} \\
+\quad $+$ branches 4, 11 & \textbf{\boldmath\pn{rl.h.inc.b4b11}} & \textbf{\boldmath\pn{rl.h.cbar.b4b11}} & \textbf{\boldmath\pn{rl.h.inc.b4b11.clean}} & \pn{rl.h.inc.b4b11.routed}\% & \pn{rl.macs.b4b11} \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{the cascade with}} \\
+\quad branch 4 only & \pn{rl.h.inc.b4} & \pn{rl.h.cbar.b4} & \pn{rl.h.inc.b4.clean} & \pn{rl.h.inc.b4.routed}\% & \pn{rl.macs.b4} \\
+\quad branch 11 only & \pn{rl.h.inc.b11} & \pn{rl.h.cbar.b11} & \pn{rl.h.inc.b11.clean} & \pn{rl.h.inc.b11.routed}\% & \pn{rl.macs.b11} \\
+\quad random images & \pn{rl.ctl.inc.random} & \pn{rl.ctl.cbar.random} & \pn{rl.ctl.inc.random.cleanabs} & \pn{rl.ctl.inc.random.routed}\% & \pn{rl.macs.random} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Each step adds accuracy.} For ViT-B/16, each of the first four rows of \cref{tab:exit} improves on the one above on both test sets. On ImageNet-C, the main path with the calibrated block 6 gains \pn{ex.h.inc.gainneo.pair} points over \neo{}, and the branches add \pn{rl.h.inc.b4b11.gain}. On ImageNet-$\overline{\text{C}}$, whose corruptions the calibration never sees, the main path gains \pn{ex.h.cb.gainneo.pair} and the branches add \pn{rl.h.cbar.b4b11.gain}. Clean accuracy is kept (\pn{rl.h.inc.b4b11.cleand} over \neo{}). Both branches and the choice of images matter: each branch alone adds less, and the branches on a random \pn{rl.ctl.inc.random.routed}\% of the images add only \pn{rl.ctl.inc.random.gain} on ImageNet-C. The 95\% intervals of the branch gain exclude zero on all 8 model-corruption pairs (\cref{tab:ci}). The chosen branch pair comes close to the labeled best one: on the calibration set it gains \pn{rl.pick.inc.gain} over the main path, against \pn{rl.pick.inc.best.gain} for blocks \pn{rl.pick.inc.best} (\cref{app:picks}). The cascade costs \pn{rl.macs.b4b11} GMACs per image against \pn{rl.macs.neo} for \neo{} and at least \pn{rl.macs.pea} for ETA, SAR, PEA and FOA. With every method restarting its statistics or weights at each domain, it scores \pn{rl.h.inc.b4b11} against at most \pn{u.eta.alone} for them (ETA with \neo{}). Per batch, however, it takes \pn{rl.cost.b4b11.x} times as long as \neo{}, against \pn{rl.cost.eta.x} times for ETA with \neo{} (\cref{app:others}).
+
+\paragraph{A few unlabeled images suffice.} Calibrated once per benchmark on 16 images per domain instead of all \pn{sp.dev} (\cref{tab:calibsize}), the cascade keeps \pn{t2.inc.n16.casc.gainneo} of the \pn{t2.inc.full.gainneo} test-set gain over \neo{} on ImageNet-C and \pn{t2.cbar.n16.casc.gainneo} of \pn{t2.cbar.full.gainneo} on ImageNet-$\overline{\text{C}}$. The baselines see no calibration images at all (\cref{app:samples} tests blocks chosen per domain).
+
+\begin{table}[t]
+\caption{\textbf{How many unlabeled images the calibration needs} (ViT-B/16, test top-1 \%, \neo{} \pn{t2.inc.neo} on ImageNet-C (C) and \pn{t2.cbar.neo} on ImageNet-$\overline{\text{C}}$ ($\overline{\text{C}}$)). Each benchmark is calibrated on the first $n$ images per domain of its own calibration set, once for the whole benchmark or separately for each domain (blocks vary). Blocks: main / branches.}
+\label{tab:calibsize}
+\vskip 0.05in
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}r crr@{\hspace{9pt}}crr@{}}
+\toprule
+ & \multicolumn{3}{c}{C} & \multicolumn{3}{c}{$\overline{\text{C}}$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+$n$ & blocks & main & cascade & blocks & main & cascade \\
+\midrule
+\multicolumn{7}{l}{\textit{one calibration per benchmark}} \\
+16 & \pn{t2.inc.n16.cfg} & \pn{t2.inc.n16.main} & \pn{t2.inc.n16.casc} & \pn{t2.cbar.n16.cfg} & \pn{t2.cbar.n16.main} & \pn{t2.cbar.n16.casc} \\
+32 & \pn{t2.inc.n32.cfg} & \pn{t2.inc.n32.main} & \pn{t2.inc.n32.casc} & \pn{t2.cbar.n32.cfg} & \pn{t2.cbar.n32.main} & \pn{t2.cbar.n32.casc} \\
+64 & \pn{t2.inc.n64.cfg} & \pn{t2.inc.n64.main} & \pn{t2.inc.n64.casc} & \pn{t2.cbar.n64.cfg} & \pn{t2.cbar.n64.main} & \pn{t2.cbar.n64.casc} \\
+640 & \pn{t2.inc.n640.cfg} & \pn{t2.inc.n640.main} & \pn{t2.inc.n640.casc} & \pn{t2.cbar.n640.cfg} & \pn{t2.cbar.n640.main} & \pn{t2.cbar.n640.casc} \\
+2,000 (all) & \pn{t2.inc.n2000.cfg} & \pn{t2.inc.n2000.main} & \pn{t2.inc.n2000.casc} & \pn{t2.cbar.n2000.cfg} & \pn{t2.cbar.n2000.main} & \pn{t2.cbar.n2000.casc} \\
+\multicolumn{7}{l}{\textit{one calibration per domain}} \\
+64 & varies & \pn{t2.inc.k1.main} & \pn{t2.inc.k1.casc} & varies & \pn{t2.cbar.k1.main} & \pn{t2.cbar.k1.casc} \\
+192 & varies & \pn{t2.inc.k3.main} & \pn{t2.inc.k3.casc} & varies & \pn{t2.cbar.k3.main} & \pn{t2.cbar.k3.casc} \\
+640 & varies & \pn{t2.inc.k10.main} & \pn{t2.inc.k10.casc} & varies & \pn{t2.cbar.k10.main} & \pn{t2.cbar.k10.casc} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{\textbf{The 8 model-corruption pairs, each calibrated on its own.} Calibration set (labels only as a check): pick (main/branches), $\rho$ (Spearman correlation of accuracy and negative mean entropy over the 12 main-path candidates) and gap (picked minus best main-path accuracy). Test set: top-1 \% of \neo{} and gains over it. Ours: cascade = \tok{} + \layer{} + \neo{} + branches, main path = no branches. ETA with \neo{} restarts its weights per domain, alone or with our paths inside. Bold: higher of our cascade and ETA alone. Underlined: best ETA column per row.}
+\label{tab:across}
+\vskip 0.05in
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}l l rr r rr rrr@{}}
+\toprule
+& \multicolumn{3}{c}{calibration} & \neo{} & \multicolumn{2}{c}{ours} & \multicolumn{3}{c}{ETA with \neo{}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){6-7}\cmidrule(lr){8-10}
+model & pick & $\rho$ & gap & top-1 & main & cascade & alone & $+$main & $+$cascade \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{ImageNet-C}} \\
+ViT-B & \pn{ax.vitb_inc.pick} & \pn{ax.vitb_inc.rho} & \pn{rc.vitb_inc.gap} & \pn{ex.h.inc.neo} & \pn{ax.vitb_inc.base} & \textbf{\boldmath\pn{ax.vitb_inc.stack}} & \pn{ax.vitb_inc.eta} & \pn{ax.vitb_inc.etaours} & \underline{\pn{ax.vitb_inc.etastack}} \\
+ViT-S & \pn{ax.vits_inc.pick} & \pn{ax.vits_inc.rho} & \pn{rc.vits_inc.gap} & \pn{rl.vs.neo} & \pn{ax.vits_inc.base} & \textbf{\boldmath\pn{ax.vits_inc.stack}} & \pn{ax.vits_inc.eta} & \pn{ax.vits_inc.etaours} & \underline{\pn{ax.vits_inc.etastack}} \\
+DeiT-B & \pn{ax.deitb_inc.pick} & \pn{ax.deitb_inc.rho} & \pn{rc.deitb_inc.gap} & \pn{ca.deitb_inc.h.neo} & \pn{ax.deitb_inc.base} & \textbf{\boldmath\pn{ax.deitb_inc.stack}} & \pn{ax.deitb_inc.eta} & \pn{ax.deitb_inc.etaours} & \underline{\pn{ax.deitb_inc.etastack}} \\
+DeiT-S & \pn{ax.deits_inc.pick} & \pn{ax.deits_inc.rho} & \pn{rc.deits_inc.gap} & \pn{ca.deits_inc.h.neo} & \pn{ax.deits_inc.base} & \textbf{\boldmath\pn{ax.deits_inc.stack}} & \pn{ax.deits_inc.eta} & \pn{ax.deits_inc.etaours} & \underline{\pn{ax.deits_inc.etastack}} \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{ImageNet-$\overline{\text{C}}$}} \\
+ViT-B & \pn{ax.vitb_cbar.pick} & \pn{ax.vitb_cbar.rho} & \pn{rc.vitb_cbar.gap} & \pn{ex.h.cb.neo} & \pn{ax.vitb_cbar.base} & \textbf{\boldmath\pn{ax.vitb_cbar.stack}} & \pn{ax.vitb_cbar.eta} & \pn{ax.vitb_cbar.etaours} & \underline{\pn{ax.vitb_cbar.etastack}} \\
+ViT-S & \pn{ax.vits_cbar.pick} & \pn{ax.vits_cbar.rho} & \pn{rc.vits_cbar.gap} & \pn{ca.vits_cbar.h.neo} & \pn{ax.vits_cbar.base} & \textbf{\boldmath\pn{ax.vits_cbar.stack}} & \pn{ax.vits_cbar.eta} & \pn{ax.vits_cbar.etaours} & \underline{\pn{ax.vits_cbar.etastack}} \\
+DeiT-B & \pn{ax.deitb_cbar.pick} & \pn{ax.deitb_cbar.rho} & \pn{rc.deitb_cbar.gap} & \pn{ca.deitb_cbar.h.neo} & \pn{ax.deitb_cbar.base} & \textbf{\boldmath\pn{ax.deitb_cbar.stack}} & \pn{ax.deitb_cbar.eta} & \pn{ax.deitb_cbar.etaours} & \underline{\pn{ax.deitb_cbar.etastack}} \\
+DeiT-S & \pn{ax.deits_cbar.pick} & \pn{ax.deits_cbar.rho} & \pn{rc.deits_cbar.gap} & \pn{ca.deits_cbar.h.neo} & \pn{ax.deits_cbar.base} & \textbf{\boldmath\pn{ax.deits_cbar.stack}} & \pn{ax.deits_cbar.eta} & \pn{ax.deits_cbar.etaours} & \underline{\pn{ax.deits_cbar.etastack}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The gains hold across models.} On all 8 model-corruption pairs of \cref{tab:across}, the entropy tracks main-path accuracy on the calibration set ($\rho$ \pn{ax.rho8.min} to \pn{ax.rho8.max}). On the test sets, the main path gains \pn{ax.main8.lo} to \pn{ax.main8.hi} points over \neo{}, the branches add \pn{ax.br8.lo} to \pn{ax.br8.hi}, and the cascade exceeds ETA with \neo{} by \pn{ax.vseta.lo} to \pn{ax.vseta.hi}. If we place it inside ETA, it gives the best ETA variant on every model-corruption pair (last column). On a continual stream through the 15 corruptions, it stays \pn{rl.st.cont.cascade.vs.etaneo} points above ETA with \neo{} (\cref{app:sets}). On natural shifts, it beats ETA with \neo{} for both DeiTs but gains little or loses on the AugReg ViTs, where ETA does better and the entropy can favor the wrong block (\cref{tab:natural}, \cref{app:signal}).
+
+\section{Conclusion}
+\label{sec:conclusion}
+Where a frozen ViT is corrected matters, and the model's own confidence can tell where. We place one closed-form alignment by the entropy, not by convention or by the drift, and give uncertain images further corrections at other depths. Without gradients or labels, this cascade beats the gradient-based ETA with \neo{} on corruptions at about half its GMACs. Three limits remain: the blocks are fixed in advance, each batch takes longer, and on natural shifts the entropy can pick the wrong block (\cref{app:limits}). A label-free warning for such failures is a natural next step.
+
+\bibliography{refs}
+\bibliographystyle{icml2026}
+
+\clearpage
+\appendix
+\onecolumn
+\renewcommand{\topfraction}{0.95}\renewcommand{\bottomfraction}{0.9}\renewcommand{\textfraction}{0.05}\renewcommand{\floatpagefraction}{0.85}
+\setlength{\textfloatsep}{10pt plus 2pt minus 4pt}\setlength{\floatsep}{8pt plus 2pt minus 2pt}\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\makeatletter\setlength{\@fptop}{0pt}\setlength{\@fpsep}{8pt plus 2pt}\makeatother  % supplement float pages start at the top
+\renewcommand{\thesection}{\Alph{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thealgorithm}{S\arabic{algorithm}}
+\setcounter{table}{0}
+\setcounter{figure}{0}
+
+\begin{center}{\Large\bfseries Supplementary Material}\end{center}
+
+\section{Calibration and Inference}
+\label{app:overview}
+\Cref{alg:calib} gives the calibration of \cref{sec:calib} and \cref{alg:stack} the cascade of \cref{sec:stack} for one test batch, and \cref{fig:framework} follows one calibration batch through the cascade. Path $a$ is \tok{}, \layer{} after block $a$ and \neo{}, with softmax prediction $p_{a,i}$ for image $i$ ($p_a$ for all images), and $H(p)=-\sum_y p_y\ln p_y$ is the entropy of a prediction in nat. In \cref{alg:stack}, $\mathrm{embed}$ is the patch embedding, $T[S]$ keeps the tokens of the uncertain images, and $\text{\layer{}}_k(T)$ updates $(m_t^{(k)},\Sigma_t^{(k)})$ with the patch tokens of $T$ and maps them by \cref{eq:shrink,eq:map}. Finally, $h(\cdot)$ runs the remaining blocks and returns the head input, $\mathrm{head}$ is the linear classifier, and $\bar h_t$ and $\bar h^a_t$ are the \neo{} means of the main path and of branch $a$.
+
+\begin{algorithm}[!ht]
+\caption{The label-free calibration, run once before deployment. Candidate $c\in\{\varnothing,1,\dots,11\}$ is the main path with \layer{} after block $c$, or without \layer{} for $c=\varnothing$, always with \tok{} and \neo{}. Branch selection reuses the saved predictions, so every candidate runs once.}
+\label{alg:calib}
+\small
+\begin{algorithmic}[1]
+\REQUIRE the unlabeled calibration domains, the source statistics, the share $q=35\%$ of images that run the branches
+\STATE run every candidate $c$ as at test time, its statistics restarting at each domain, and save its prediction $p_{c,i}$ for every image $i$
+\STATE $b \leftarrow \arg\min_c\, \mathrm{mean}_i\, H(p_{c,i})$ \hfill\COMMENT{main-block selection}
+\STATE $\theta \leftarrow$ the $(1-q)$ quantile of $H(p_{b,i})$ over all images $i$, and $S \leftarrow \{i : H(p_{b,i}) > \theta\}$ \hfill\COMMENT{the uncertain images}
+\FOR{every pair of blocks $a_1<a_2$ in $\{1,\dots,11\}\setminus\{b\}$}
+\STATE $\bar p_i \leftarrow \sum_{a\in\{b,a_1,a_2\}} w_{a,i}\, p_{a,i}$ with $w_{a,i} \propto e^{-H(p_{a,i})}$, for every $i\in S$
+\STATE $E(a_1,a_2) \leftarrow$ the mean over domains of the mean of $H(\bar p_i)$ over the uncertain images $i$ of the domain
+\ENDFOR
+\STATE $(a_1,a_2) \leftarrow \arg\min E$, and \textbf{return} $b$, $\theta$, $a_1$, $a_2$ \hfill\COMMENT{branch selection}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!ht]
+\caption{One test batch through the calibrated cascade. \Cref{alg:calib} gives the main block $b$, the branch blocks $a_1<a_2$ and $\theta$ (6, 4, 11 and \pn{rl.ss.inc.theta65}\,nat for ViT-B/16 on ImageNet-C). Every alignment and \neo{} mean is updated before it is applied. The \neo{} means of the branches and the \layer{} of a branch deeper than $b$ see only the uncertain images.}
+\label{alg:stack}
+\small
+\begin{algorithmic}[1]
+\REQUIRE a batch $X$ of 64 images, the blocks $b$, $a_1$, $a_2$, the threshold $\theta$, the source and running statistics
+\STATE $P \leftarrow$ the 196 pixel patches of every image in $X$, and update $(m_t^{(0)},\Sigma_t^{(0)})$ with $P$
+\STATE $P \leftarrow (\Sigma_s^{(0)})^{1/2}(\hat\Sigma^{(0)})^{-1/2}(P-m_t^{(0)})+\mu_s^{(0)}$ \hfill\COMMENT{\tok{}, \cref{eq:shrink,eq:map}}
+\STATE $T \leftarrow \mathrm{blocks}_{1..b}(\mathrm{embed}(P))$, keeping the tokens $T_a$ after every branch block $a<b$
+\STATE $T' \leftarrow \text{\layer{}}_b(T)$ \hfill\COMMENT{patch tokens only}
+\STATE $p_b \leftarrow \mathrm{softmax}\,\mathrm{head}\big(h(T')-\bar h_t\big)$ \hfill\COMMENT{the main path with \neo{}}
+\STATE $S \leftarrow \{i : H(p_{b,i}) > \theta\}$, and \textbf{if} $S=\emptyset$, \textbf{return} $p_b$ \hfill\COMMENT{the uncertain images}
+\FOR{$a \in \{a_1, a_2\}$}
+\STATE $U \leftarrow \text{\layer{}}_a(T_a)[S]$ if $a<b$, else $\text{\layer{}}_a\big(\mathrm{blocks}_{b+1..a}(T[S])\big)$
+\STATE $p_a \leftarrow \mathrm{softmax}\,\mathrm{head}\big(h(U)-\bar h^a_t\big)$ \hfill\COMMENT{a branch}
+\ENDFOR
+\STATE \textbf{return} $p_{b,i}$ for $i\notin S$, and $\sum_{a\in\{b,a_1,a_2\}} w_{a,i}\,p_{a,i}$ with $w_{a,i} \propto e^{-H(p_{a,i})}$ for $i\in S$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=6.75in]{../figures/framework.pdf}
+\caption{\textbf{One batch through the calibrated cascade} (ViT-B/16, the blocks of the ImageNet-C calibration). Top: the first image of batch 16 of 32 in a calibration domain (Gaussian noise, severity 5), cut into 196 patches, two of which are shown as 768-d vectors (orange: flat, purple: textured). The running patch covariance $\Sigma_t^{(0)}$ is shrunk \pn{fig.s1.shrink}\% of the way toward $\Sigma_s^{(0)}$ (\cref{eq:shrink}, first 64 of the 768 coordinates), so $\hat\Sigma^{(0)}$ looks like $\Sigma_t^{(0)}$. \Cref{eq:map} maps every patch to $x'$, shown folded back into the image. Middle: the main path, with \layer{} after block 6. Bottom: an image whose main-path entropy $H$ exceeds $\theta=\pn{rl.ss.inc.theta65}$\,nat also runs branches 4 and 11. Right: the main-path entropy of the 2{,}000 calibration images of this domain, with the uncertain ones (\pn{fig.s1.routed}\%, against 35\% over all 30 domains) in blue. Green marks \tok{}, blue marks \layer{} and the uncertain images, and gray marks the frozen network and \neo{}. The network rows are schematic, and the images and the histogram are real.}
+\label{fig:framework}
+\end{figure}
+
+\section{Data, Models and the Procedure}
+\label{app:splits}
+Every result uses the splits of \cref{tab:data}: the calibration set chooses the blocks and $\theta$ without labels, and no test image enters the calibration.
+
+\subsection{Splits}
+\label{app:datasplits}
+\Cref{tab:data} lists the images. The source, calibration and test images are disjoint random subsets of the 50{,}000 ImageNet validation images. ImageNet-C and ImageNet-$\overline{\text{C}}$ corrupt these same originals, so both benchmarks use the same calibration and test images. ImageNet-R holds renditions of \pn{sp.r.classes} ImageNet classes (art, cartoons, paintings, sculptures, toys and others), and ImageNet-Sketch black-and-white sketches of all \pn{sp.sketch.classes}. Neither has domains of its own, so each is shuffled once and cut into \emph{subsets} of 2{,}000 images, the size of a corruption domain. The first three subsets form the calibration set, the next three the test set, and the rest are unused. A subset has no meaning of its own, but whatever restarts at a domain (the statistics, and the weights of ETA and SAR) restarts at a subset. These images use the model's clean transform, and the ImageNet-R logits are restricted to its \pn{sp.r.classes} classes.
+
+\begin{table}[!ht]
+\caption{\textbf{The images of every benchmark} (distinct originals per split, and versions scored, a version being one original under one corruption at one severity). Domains: corruptions times severities 3 and 5. Source: the clean validation images that give the source statistics, whose labels are never read. The source, calibration and test sets share no original, and the clean domain holds the test originals uncorrupted. PEA computes its own source statistics from \pn{sp.pea.src} further clean validation images, disjoint from all three.}
+\label{tab:data}
+\vskip 0.05in
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l l r r r r r r}
+\toprule
+ & & \multicolumn{3}{c}{distinct originals} & & \multicolumn{2}{c}{versions scored} \\
+\cmidrule(lr){3-5}\cmidrule(lr){7-8}
+benchmark & originals from & source & calibration & test & domains & calibration & test \\
+\midrule
+ImageNet-C & ImageNet val & \pn{sp.src} & \pn{sp.dev} & \pn{sp.test} & \pn{sp.inc.corr} $\times$ 2 & \pn{sp.inc.dev.ver} & \pn{sp.inc.test.ver} \\
+ImageNet-$\overline{\text{C}}$ & ImageNet val & the same & \pn{sp.dev} & \pn{sp.test} & \pn{sp.cbar.corr} $\times$ 2 & \pn{sp.cbar.dev.ver} & \pn{sp.cbar.test.ver} \\
+clean & ImageNet val & the same & \pn{sp.dev} & \pn{sp.test} & 1 & \pn{sp.dev} & \pn{sp.test} \\
+ImageNet-R & ImageNet-R (\pn{sp.r.total} images) & the same & \pn{sp.r.dev} & \pn{sp.r.test} & 3 subsets & \pn{sp.r.dev} & \pn{sp.r.test} \\
+ImageNet-Sketch & ImageNet-Sketch (\pn{sp.sketch.total} images) & the same & \pn{sp.sketch.dev} & \pn{sp.sketch.test} & 3 subsets & \pn{sp.sketch.dev} & \pn{sp.sketch.test} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{One procedure per model-shift pair}
+\label{app:procedure}
+Every model-shift pair of \cref{tab:across} and \cref{tab:natural} follows five steps, which use labels only for scoring.
+\begin{enumerate}
+\setlength{\itemsep}{1pt}\setlength{\topsep}{2pt}\setlength{\parsep}{0pt}
+\item One forward pass over the source images gives the source statistics of every placement.
+\item The 12 main-path candidates, each with \neo{} at the head, and \neo{} alone run on all calibration set images.
+\item The calibration of \cref{sec:calib} reads the saved predictions of step 2 and returns the main block, $\theta$ and the two branch blocks. Both selections average the entropy over the images of each domain or subset (for branch selection, only those above $\theta$), then over the domains or subsets.
+\item One test run of \neo{}, \tok{}, the main path and the calibrated cascade.
+\item One test run of ETA with \neo{} alone, with the main path's alignments inside it and with the whole cascade inside it.
+\end{enumerate}
+No test image or label sets any block, $\theta$ or other setting. The shrinkage $\lambda{=}0.1$, the prior $n_0$ of four images' worth of vectors and the 35\% share are the same for every model and shift, and \cref{tab:natural} gives the $\theta$ of each pair.
+
+\subsection{Models}
+ViT-B/16 and ViT-S/16 are the timm AugReg checkpoints \citep{augreg2022,timm} (mean and standard deviation 0.5, resizing to 248, 224 center crop), and DeiT-B/16 and DeiT-S/16 the original DeiT checkpoints \citep{deit2021} (ImageNet mean and standard deviation, resizing to 256, 224 center crop). ImageNet-C and ImageNet-$\overline{\text{C}}$ images are already 224 pixels and skip the resize and crop. All runs use FP32 with TF32 disabled, batch size 64 and one GPU (batches of 16 and 32 for the 16- and 32-image calibrations).
+
+\FloatBarrier  % the floats of the section above stay before this heading
+\section{Where to Align: The Calibration}
+\label{app:where}
+\label{app:calib}
+This section follows the calibration of \cref{sec:calib} on the calibration set. \Cref{app:placements} shows what \tok{} and \layer{} add, and \cref{app:drift,app:signal} which signal finds the main block, both with the main path alone. \Cref{app:picks,app:share,app:samples} then show what the calibration picks, how many images run the branches, and how many calibration images it needs.
+
+\subsection{What \tok{} and \layer{} add}
+\label{app:placements}
+Adding \tok{} to \neo{} gains on every corruption family for ViT-B/16 on ImageNet-C and on \pn{tok.d.win.corr.n} of the 8 model-corruption pairs (\cref{fig:depthfam}a and b). On top of it, the gain of \layer{} depends on the block (\cref{fig:depthfam}c). On noise, \layer{} after any block adds nothing on average. On blur, weather and digital corruptions, \layer{} after one of blocks 4 to 7 adds up to \pn{cf.add.hi} points. \tok{} still helps on top of \layer{}. With \layer{} after block 6 for every model-shift pair (the main block of ViT-B/16 on ImageNet-C), adding \tok{} gains \pn{tok.b6.corr.lo} to \pn{tok.b6.corr.hi} points on \pn{tok.b6.corr.pos.n} of the 8 model-corruption pairs and changes DeiT-B/16 on ImageNet-$\overline{\text{C}}$ by \pn{tok.b6.deitb_cbar}. On the natural shifts, it gains on every ImageNet-R pair but loses on every Sketch pair (\pn{tok.b6.sketch.lo} to \pn{tok.b6.sketch.hi}, \cref{app:scope}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=6.75in]{../figures/tok_vs_neo.pdf}\\[0.3em]
+\includegraphics[width=6.75in]{../figures/depth_family.pdf}
+\caption{\textbf{What \tok{} and \layer{} add} (calibration set, change in top-1). (a) and (b)~\tok{} with \neo{} against \neo{} alone, for ViT-B/16 per corruption family over the 30 ImageNet-C domains and for each of the 8 model-corruption pairs. (c)~The 12 candidates of ViT-B/16 per family, relative to \tok{} with \neo{} and no \layer{} (the green line). Noise: Gaussian, shot, impulse. Blur: defocus, glass, motion, zoom. Weather: snow, frost, fog, brightness. Digital: contrast, elastic, pixelate, JPEG. On noise, early blocks lose up to \pn{cf.noise.min} points (axis cut at $-6$).}
+\label{fig:depthfam}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=4.5in]{../figures/drift_depth.pdf}
+\caption{\textbf{Where the shift appears} (ImageNet-C calibration set, ViT-B/16). Each cell gives the drift (\cref{app:drift}) of the frozen pixel patches (px) or of the patch tokens after block $k$, as a $z$-score against clean batches at the same depth (log scale, white below 1), over the first \pn{ts.dr.k} batches and averaged over severities 3 and 5. Squares: the largest drift of each corruption. White dots: its most accurate candidate (px: \tok{} without \layer{}, $k$: \tok{} plus \layer{} after block $k$, both with \neo{}).}
+\label{fig:drift}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=6.75in]{../figures/signal_grid.pdf}
+\caption{\textbf{Entropy against accuracy across models and shifts} (all calibration set images). Rows: models. Columns: shifts (C: ImageNet-C, $\overline{\text{C}}$: ImageNet-$\overline{\text{C}}$, R: ImageNet-R, S: Sketch). $x$-axis: the 12 main-path candidates, all with \neo{}: \tok{} without \layer{} (none) or with it after block $k$. Black: top-1 accuracy (labels used only as a check). Gray line: \neo{} alone. Blue, right axis: the mean prediction entropy (nat), the signal the calibration reads. Star: the most accurate candidate. Circle: the main path the calibration selects (lowest entropy). $\rho$: the Spearman correlation between accuracy and negative entropy over the 12 candidates.}
+\label{fig:signalgrid}
+\end{figure}
+
+\subsection{The drift does not point to the block}
+\label{app:drift}
+PEA decides when to reset by the \emph{drift} of a placement, which we measure as the mean absolute log ratio of batch to source variance along the source eigenvectors (the discrete cosine basis at the pixels), $z$-scored against clean batches. The drift is largest at the pixels for \pn{ts.dr.pixelmax.n} of the 15 corruptions and mostly falls with depth, yet for \pn{cf.best.mid.n} of them the most accurate candidate puts \layer{} after one of blocks 3 to 8 (\cref{fig:drift}). Placing \layer{} after the block with the largest drift after \tok{} therefore gains \pn{ts.sel.drifttok.dom.gain} points over \neo{} with one block per domain, chosen from its first 5 batches, and \pn{ts.sel.drifttok.bench.gain} with one block per benchmark (block \pn{ts.sel.drifttok.bench.k}), against \pn{ts.d.gain.twosite} for the lowest-entropy block 6. The drift shows where a shift is visible, and the entropy shows where correcting it helps.
+
+\subsection{Entropy against accuracy across models and shifts}
+\label{app:signal}
+On the corruptions, the entropy finds the most accurate main block, or one within half a point of it, for every model (\cref{fig:signalgrid}, with $\rho$ and the gap in \cref{tab:natural}). The most accurate candidate puts \layer{} after one of blocks 4 to 8 on all \pn{sig.mid.corr.n} model-corruption pairs and on \pn{sig.mid.n} of the \pn{sig.pairs.n} model-shift pairs. For ViT-B/16 on ImageNet-C, blocks 4 to 8 add \pn{ts.cand.mid.lo} to \pn{ts.cand.mid.hi} points to \tok{} without \layer{}, and blocks 1 to 3 lose up to \pn{ts.cand.early.max} (\cref{fig:depth}a).
+
+On natural shifts, the entropy can mislead. For three of the four natural-shift pairs of the AugReg ViTs and for DeiT-S/16 on Sketch, the most confident main-path candidate is more than half a point less accurate than the most accurate one. There, \layer{} after a mid-depth block lowers the entropy of renditions or sketches the most but leaves their accuracy below that of \neo{} alone, the failure mode of entropy that \citet{deyo2024} describe for gradient-based TTA. Since the calibration reads only the entropy, it cannot flag these pairs. Even the best block would gain little on the AugReg natural-shift pairs, at most \pn{ca.vits_sketch.best.gainneo} points over \neo{} (block 11, ViT-S/16 on Sketch). DeiT-B/16 differs. Its calibration picks the most accurate candidate on ImageNet-R and one within half a point of it on Sketch, and its cascade gains on both test sets.
+
+\subsection{What the calibration picks}
+\label{app:picks}
+On the \pn{sp.inc.dev.ver} images of the ImageNet-C calibration set, main-block selection for ViT-B/16 picks block \pn{rl.pick.inc.trunk}, and branch selection picks blocks \pn{rl.pick.inc.lo} and \pn{rl.pick.inc.hi} with $\theta=\pn{rl.ss.inc.theta65}$\,nat. The picked branches come close to the best ones. On the saved predictions, they gain \pn{rl.pick.inc.gain} points over the main path, and the best branch pair found with the labels, blocks \pn{rl.pick.inc.best}, gains \pn{rl.pick.inc.best.gain}. The criterion of branch selection also orders the alternatives fairly well. Each set of 1 or 2 of the 11 other candidates (66 sets) gets two scores, the criterion (the mean entropy of the confidence-weighted average on the uncertain images) and its gain over the main path, measured with labels. The two scores have a Spearman correlation of \pn{sc.inc.lf.so.rho} on ImageNet-C and \pn{rl.pick.cbar_t7.so.rho} on ImageNet-$\overline{\text{C}}$ (main block 7). A natural label-free alternative, preferring the candidates that most often disagree with the main path, has almost none (\pn{sc.inc.lf.so.rho.disagree} and \pn{rl.pick.cbar_t7.so.rho.disagree}).
+
+The saved predictions only approximate the cascade: their statistics cover all images, whereas in the cascade the branches' \neo{} means and the \layer{} after block 11 see only the uncertain images (\cref{sec:calib}). The cascade itself, run on the calibration set, confirms the approximation, with a branch gain of \pn{rl.sl.design.gain} points against \pn{rl.pick.inc.gain} on the saved predictions.
+
+\subsection{The share of images that run the branches}
+\label{app:share}
+The share of images that run the branches trades accuracy against computation. On the saved predictions, the branches gain \pn{rc.theta.q065.gain} points over the main path at the default 35\%. No larger share, from 40\% to 100\%, adds more than \pn{rc.theta.more.maxadd}. A smaller one costs little, since at \pn{rc.theta.q08.unsure}\% the branches still gain \pn{rc.theta.q08.gain}, so a deployment can lower the share to save computation.
+
+\subsection{How many images the calibration needs}
+\label{app:samples}
+The calibration reads all 2{,}000 images of every calibration domain by default. \Cref{fig:calib} tests two ways to read fewer, and \cref{tab:calibsize} scores the choices on the test set. One calibration per benchmark uses the first $n$ images of every domain (\cref{fig:calib}a). It already returns the blocks of the full sample with \pn{rl.ss.inc.n.same} images per domain on ImageNet-C and with \pn{rl.ss.cbar.n.same} on ImageNet-$\overline{\text{C}}$. With 64 to 640 images per domain, it picks main block 5 instead of \pn{rl.pick.inc.trunk} on ImageNet-C, which costs the cascade at most \pn{t2.inc.small.casc.lo.abs} test-set points.
+
+One calibration per domain instead chooses the blocks and $\theta$ separately for each domain, from the first batches of its calibration images (\cref{fig:calib}b). Calibrated on the first 192 images (3 batches) of every domain, the cascade comes within 0.1 points of the full-sample cascade on the ImageNet-C test set and exceeds it by \pn{rl.fs.cbar.k3.vsfull} on ImageNet-$\overline{\text{C}}$ (\cref{tab:calibsize}). It costs about six and a half forward passes per calibration image, with the candidates sharing the pass up to their block, and at test time it needs to know the domain of each image.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=6.75in]{../figures/calibration_size.pdf}
+\caption{\textbf{How many unlabeled images the calibration needs} (ViT-B/16). Each choice made from the first $n$ calibration set images per domain is scored on the saved calibration predictions by the gain of its calibrated cascade over the main path with block 6 (the main block of the ImageNet-C calibration), in points. Dotted lines: the full sample of 2{,}000 images per domain. (a)~One calibration per benchmark. Labels give the chosen blocks where they change (main block before the slash). Hollow markers: $n=16$ and 32, with the candidates run on those images alone in one batch of $n$. (b)~One calibration per domain, with blocks and $\theta$ chosen for each domain from its first batches of 64 images, which are themselves scored with the block-6 main path.}
+\label{fig:calib}
+\end{figure}
+
+\FloatBarrier  % the floats of the section above stay before this heading
+\section{The Calibrated Cascade on Test Images}
+\label{app:exit}
+\suppressfloats[t]  % no float of this section above its heading
+\subsection{Every model-shift pair}
+\label{app:pairs}
+\Cref{tab:natural} follows all 16 model-shift pairs from the calibration to the test set, the 8 of \cref{tab:across} and ImageNet-R and Sketch with all four models. The main path helps where main-block selection picks well. On the 12 pairs where it picks the most accurate block or one within half a point of it, the main path gains over \neo{} on the test set. The other four, ImageNet-R for both AugReg ViTs and Sketch for ViT-S/16 and DeiT-S/16, are exactly those where it falls below \neo{} (\cref{app:signal}). The branch gain is not chance. Its 95\% intervals come from a paired bootstrap with \pn{rc.bootstrap} draws, either over the test images, each with its results in every domain, or over the domains (subsets for the natural shifts). Both kinds exclude zero on all \pn{rc.corr.n} model-corruption pairs. With only three subsets, the intervals over subsets of the natural-shift pairs are only indicative.
+
+Our paths also help inside ETA (the last three columns of \cref{tab:natural}). With the main path inside, ETA gains over ETA with \neo{} on every model-corruption pair. With the whole cascade inside, ETA beats ETA with the main path inside on all 16 pairs, and ETA with \neo{} on all but ViT-S/16 on ImageNet-R and Sketch.
+
+\begin{table}[!t]
+\caption{\textbf{Every model-shift pair, from the calibration to the test set} (each pair calibrated on its own calibration set). Calibration set, with labels only as a check: pick (main block before the slash, branch blocks after it), $\theta$ (nat), best (the most accurate main block where it is not the pick, none for \tok{} without \layer{}), $\rho$ and $\rho$ (4--11) (the Spearman correlation of accuracy and negative mean entropy over the 12 main-path candidates without branches, and over none and blocks 4 to 11), drop (the mean entropy of none minus that of the picked main path, nat) and gap (the accuracy of the picked main path minus that of the best candidate). Test set: top-1 \% of \neo{} alone and of \tok{} with \neo{}, the gains in points over \neo{} of the main path and the cascade, the gain of the cascade over the main path with 95\% intervals over images and over domains or subsets (\cref{app:pairs}), and the uncertain share. ETA with \neo{}: gains over \neo{} alone, with our main path inside and with our cascade inside. Bold: higher of our cascade and ETA alone. Underlined: best ETA column per row.}
+\label{tab:natural}
+\label{tab:ci}
+\vskip 0.05in
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}l l r c r r r r r r r r r c c r r r r@{}}
+\toprule
+ & \multicolumn{7}{c}{calibration set} & \multicolumn{8}{c}{test set} & \multicolumn{3}{c}{ETA with \neo{}, test set} \\
+\cmidrule(lr){2-8}\cmidrule(lr){9-16}\cmidrule(lr){17-19}
+ & & & & & & & & \multicolumn{2}{c}{top-1 \%} & \multicolumn{2}{c}{over \neo{}} & \multicolumn{3}{c}{cascade $-$ main path, 95\% CI} & & \multicolumn{3}{c}{over \neo{}} \\
+model & pick & $\theta$ & best & $\rho$ & $\rho$ (4--11) & drop & gap & \neo{} & \tok{} & main & cascade & gain & images & domains & uncertain & alone & $+$main & $+$cascade \\
+\midrule
+\multicolumn{19}{@{}l}{\textit{ImageNet-C}} \\
+ViT-B & \pn{ax.vitb_inc.pick} & \pn{rl.ss.inc.theta65} & -- & \pn{rc.vitb_inc.rho} & \pn{rc.vitb_inc.rho4} & \pn{rc.vitb_inc.saved} & \pn{rc.vitb_inc.gap} & \pn{ex.h.inc.neo} & \pn{ex.h.inc.tok} & \pn{ax.vitb_inc.base} & \textbf{\boldmath\pn{ax.vitb_inc.stack}} & \pn{rc.vitb_inc.gain} & [\pn{rc.vitb_inc.ci.lo}, \pn{rc.vitb_inc.ci.hi}] & [\pn{rc.vitb_inc.cic.lo}, \pn{rc.vitb_inc.cic.hi}] & \pn{rl.h.inc.b4b11.routed}\% & \pn{ax.vitb_inc.eta} & \pn{ax.vitb_inc.etaours} & \underline{\pn{ax.vitb_inc.etastack}} \\
+ViT-S & \pn{ax.vits_inc.pick} & \pn{rl.vs.theta65} & \pn{rl.vs.pick.best} & \pn{rc.vits_inc.rho} & \pn{rc.vits_inc.rho4} & \pn{rc.vits_inc.saved} & \pn{rc.vits_inc.gap} & \pn{rl.vs.neo} & \pn{ts.hs.ep.tok} & \pn{ax.vits_inc.base} & \textbf{\boldmath\pn{ax.vits_inc.stack}} & \pn{rc.vits_inc.gain} & [\pn{rc.vits_inc.ci.lo}, \pn{rc.vits_inc.ci.hi}] & [\pn{rc.vits_inc.cic.lo}, \pn{rc.vits_inc.cic.hi}] & \pn{rl.vs.both.routed}\% & \pn{ax.vits_inc.eta} & \pn{ax.vits_inc.etaours} & \underline{\pn{ax.vits_inc.etastack}} \\
+DeiT-B & \pn{ax.deitb_inc.pick} & \pn{ca.deitb_inc.theta} & -- & \pn{rc.deitb_inc.rho} & \pn{rc.deitb_inc.rho4} & \pn{rc.deitb_inc.saved} & \pn{rc.deitb_inc.gap} & \pn{ca.deitb_inc.h.neo} & \pn{ca.deitb_inc.h.px} & \pn{ax.deitb_inc.base} & \textbf{\boldmath\pn{ax.deitb_inc.stack}} & \pn{rc.deitb_inc.gain} & [\pn{rc.deitb_inc.ci.lo}, \pn{rc.deitb_inc.ci.hi}] & [\pn{rc.deitb_inc.cic.lo}, \pn{rc.deitb_inc.cic.hi}] & \pn{ca.deitb_inc.h.stack.routed}\% & \pn{ax.deitb_inc.eta} & \pn{ax.deitb_inc.etaours} & \underline{\pn{ax.deitb_inc.etastack}} \\
+DeiT-S & \pn{ax.deits_inc.pick} & \pn{ca.deits_inc.theta} & -- & \pn{rc.deits_inc.rho} & \pn{rc.deits_inc.rho4} & \pn{rc.deits_inc.saved} & \pn{rc.deits_inc.gap} & \pn{ca.deits_inc.h.neo} & \pn{ca.deits_inc.h.px} & \pn{ax.deits_inc.base} & \textbf{\boldmath\pn{ax.deits_inc.stack}} & \pn{rc.deits_inc.gain} & [\pn{rc.deits_inc.ci.lo}, \pn{rc.deits_inc.ci.hi}] & [\pn{rc.deits_inc.cic.lo}, \pn{rc.deits_inc.cic.hi}] & \pn{ca.deits_inc.h.stack.routed}\% & \pn{ax.deits_inc.eta} & \pn{ax.deits_inc.etaours} & \underline{\pn{ax.deits_inc.etastack}} \\
+\midrule
+\multicolumn{19}{@{}l}{\textit{ImageNet-$\overline{\text{C}}$}} \\
+ViT-B & \pn{ax.vitb_cbar.pick} & \pn{rl.pick.cbar_t7.theta65} & -- & \pn{rc.vitb_cbar.rho} & \pn{rc.vitb_cbar.rho4} & \pn{rc.vitb_cbar.saved} & \pn{rc.vitb_cbar.gap} & \pn{ex.h.cb.neo} & \pn{ex.h.cb.tok} & \pn{ax.vitb_cbar.base} & \textbf{\boldmath\pn{ax.vitb_cbar.stack}} & \pn{rc.vitb_cbar.gain} & [\pn{rc.vitb_cbar.ci.lo}, \pn{rc.vitb_cbar.ci.hi}] & [\pn{rc.vitb_cbar.cic.lo}, \pn{rc.vitb_cbar.cic.hi}] & \pn{rl.h.cbar.own.routed}\% & \pn{ax.vitb_cbar.eta} & \pn{ax.vitb_cbar.etaours} & \underline{\pn{ax.vitb_cbar.etastack}} \\
+ViT-S & \pn{ax.vits_cbar.pick} & \pn{ca.vits_cbar.theta} & \pn{ca.vits_cbar.best} & \pn{rc.vits_cbar.rho} & \pn{rc.vits_cbar.rho4} & \pn{rc.vits_cbar.saved} & \pn{rc.vits_cbar.gap} & \pn{ca.vits_cbar.h.neo} & \pn{ca.vits_cbar.h.px} & \pn{ax.vits_cbar.base} & \textbf{\boldmath\pn{ax.vits_cbar.stack}} & \pn{rc.vits_cbar.gain} & [\pn{rc.vits_cbar.ci.lo}, \pn{rc.vits_cbar.ci.hi}] & [\pn{rc.vits_cbar.cic.lo}, \pn{rc.vits_cbar.cic.hi}] & \pn{ca.vits_cbar.h.stack.routed}\% & \pn{ax.vits_cbar.eta} & \pn{ax.vits_cbar.etaours} & \underline{\pn{ax.vits_cbar.etastack}} \\
+DeiT-B & \pn{ax.deitb_cbar.pick} & \pn{ca.deitb_cbar.theta} & \pn{ca.deitb_cbar.best} & \pn{rc.deitb_cbar.rho} & \pn{rc.deitb_cbar.rho4} & \pn{rc.deitb_cbar.saved} & \pn{rc.deitb_cbar.gap} & \pn{ca.deitb_cbar.h.neo} & \pn{ca.deitb_cbar.h.px} & \pn{ax.deitb_cbar.base} & \textbf{\boldmath\pn{ax.deitb_cbar.stack}} & \pn{rc.deitb_cbar.gain} & [\pn{rc.deitb_cbar.ci.lo}, \pn{rc.deitb_cbar.ci.hi}] & [\pn{rc.deitb_cbar.cic.lo}, \pn{rc.deitb_cbar.cic.hi}] & \pn{ca.deitb_cbar.h.stack.routed}\% & \pn{ax.deitb_cbar.eta} & \pn{ax.deitb_cbar.etaours} & \underline{\pn{ax.deitb_cbar.etastack}} \\
+DeiT-S & \pn{ax.deits_cbar.pick} & \pn{ca.deits_cbar.theta} & \pn{ca.deits_cbar.best} & \pn{rc.deits_cbar.rho} & \pn{rc.deits_cbar.rho4} & \pn{rc.deits_cbar.saved} & \pn{rc.deits_cbar.gap} & \pn{ca.deits_cbar.h.neo} & \pn{ca.deits_cbar.h.px} & \pn{ax.deits_cbar.base} & \textbf{\boldmath\pn{ax.deits_cbar.stack}} & \pn{rc.deits_cbar.gain} & [\pn{rc.deits_cbar.ci.lo}, \pn{rc.deits_cbar.ci.hi}] & [\pn{rc.deits_cbar.cic.lo}, \pn{rc.deits_cbar.cic.hi}] & \pn{ca.deits_cbar.h.stack.routed}\% & \pn{ax.deits_cbar.eta} & \pn{ax.deits_cbar.etaours} & \underline{\pn{ax.deits_cbar.etastack}} \\
+\midrule
+\multicolumn{19}{@{}l}{\textit{ImageNet-R}} \\
+ViT-B & \pn{ax.vitb_r.pick} & \pn{ca.vitb_r.theta} & \pn{ca.vitb_r.best} & \pn{rc.vitb_r.rho} & \pn{rc.vitb_r.rho4} & \pn{rc.vitb_r.saved} & \pn{rc.vitb_r.gap} & \pn{ca.vitb_r.h.neo} & \pn{ca.vitb_r.h.px} & \pn{ax.vitb_r.base} & \pn{ax.vitb_r.stack} & \pn{rc.vitb_r.gain} & [\pn{rc.vitb_r.ci.lo}, \pn{rc.vitb_r.ci.hi}] & [\pn{rc.vitb_r.cic.lo}, \pn{rc.vitb_r.cic.hi}] & \pn{ca.vitb_r.h.stack.routed}\% & \textbf{\boldmath\pn{ax.vitb_r.eta}} & \pn{ax.vitb_r.etaours} & \underline{\pn{ax.vitb_r.etastack}} \\
+ViT-S & \pn{ax.vits_r.pick} & \pn{ca.vits_r.theta} & \pn{ca.vits_r.best} & \pn{rc.vits_r.rho} & \pn{rc.vits_r.rho4} & \pn{rc.vits_r.saved} & \pn{rc.vits_r.gap} & \pn{ca.vits_r.h.neo} & \pn{ca.vits_r.h.px} & \pn{ax.vits_r.base} & \pn{ax.vits_r.stack} & \pn{rc.vits_r.gain} & [\pn{rc.vits_r.ci.lo}, \pn{rc.vits_r.ci.hi}] & [\pn{rc.vits_r.cic.lo}, \pn{rc.vits_r.cic.hi}] & \pn{ca.vits_r.h.stack.routed}\% & \textbf{\boldmath\underline{\pn{ax.vits_r.eta}}} & \pn{ax.vits_r.etaours} & \pn{ax.vits_r.etastack} \\
+DeiT-B & \pn{ax.deitb_r.pick} & \pn{ca.deitb_r.theta} & -- & \pn{rc.deitb_r.rho} & \pn{rc.deitb_r.rho4} & \pn{rc.deitb_r.saved} & \pn{rc.deitb_r.gap} & \pn{ca.deitb_r.h.neo} & \pn{ca.deitb_r.h.px} & \pn{ax.deitb_r.base} & \textbf{\boldmath\pn{ax.deitb_r.stack}} & \pn{rc.deitb_r.gain} & [\pn{rc.deitb_r.ci.lo}, \pn{rc.deitb_r.ci.hi}] & [\pn{rc.deitb_r.cic.lo}, \pn{rc.deitb_r.cic.hi}] & \pn{ca.deitb_r.h.stack.routed}\% & \pn{ax.deitb_r.eta} & \pn{ax.deitb_r.etaours} & \underline{\pn{ax.deitb_r.etastack}} \\
+DeiT-S & \pn{ax.deits_r.pick} & \pn{ca.deits_r.theta} & -- & \pn{rc.deits_r.rho} & \pn{rc.deits_r.rho4} & \pn{rc.deits_r.saved} & \pn{rc.deits_r.gap} & \pn{ca.deits_r.h.neo} & \pn{ca.deits_r.h.px} & \pn{ax.deits_r.base} & \textbf{\boldmath\pn{ax.deits_r.stack}} & \pn{rc.deits_r.gain} & [\pn{rc.deits_r.ci.lo}, \pn{rc.deits_r.ci.hi}] & [\pn{rc.deits_r.cic.lo}, \pn{rc.deits_r.cic.hi}] & \pn{ca.deits_r.h.stack.routed}\% & \pn{ax.deits_r.eta} & \pn{ax.deits_r.etaours} & \underline{\pn{ax.deits_r.etastack}} \\
+\midrule
+\multicolumn{19}{@{}l}{\textit{ImageNet-Sketch}} \\
+ViT-B & \pn{ax.vitb_sketch.pick} & \pn{ca.vitb_sketch.theta} & -- & \pn{rc.vitb_sketch.rho} & \pn{rc.vitb_sketch.rho4} & \pn{rc.vitb_sketch.saved} & \pn{rc.vitb_sketch.gap} & \pn{ca.vitb_sketch.h.neo} & \pn{ca.vitb_sketch.h.px} & \pn{ax.vitb_sketch.base} & \pn{ax.vitb_sketch.stack} & \pn{rc.vitb_sketch.gain} & [\pn{rc.vitb_sketch.ci.lo}, \pn{rc.vitb_sketch.ci.hi}] & [\pn{rc.vitb_sketch.cic.lo}, \pn{rc.vitb_sketch.cic.hi}] & \pn{ca.vitb_sketch.h.stack.routed}\% & \textbf{\boldmath\pn{ax.vitb_sketch.eta}} & \pn{ax.vitb_sketch.etaours} & \underline{\pn{ax.vitb_sketch.etastack}} \\
+ViT-S & \pn{ax.vits_sketch.pick} & \pn{ca.vits_sketch.theta} & \pn{ca.vits_sketch.best} & \pn{rc.vits_sketch.rho} & \pn{rc.vits_sketch.rho4} & \pn{rc.vits_sketch.saved} & \pn{rc.vits_sketch.gap} & \pn{ca.vits_sketch.h.neo} & \pn{ca.vits_sketch.h.px} & \pn{ax.vits_sketch.base} & \pn{ax.vits_sketch.stack} & \pn{rc.vits_sketch.gain} & [\pn{rc.vits_sketch.ci.lo}, \pn{rc.vits_sketch.ci.hi}] & [\pn{rc.vits_sketch.cic.lo}, \pn{rc.vits_sketch.cic.hi}] & \pn{ca.vits_sketch.h.stack.routed}\% & \textbf{\boldmath\underline{\pn{ax.vits_sketch.eta}}} & \pn{ax.vits_sketch.etaours} & \pn{ax.vits_sketch.etastack} \\
+DeiT-B & \pn{ax.deitb_sketch.pick} & \pn{ca.deitb_sketch.theta} & \pn{ca.deitb_sketch.best} & \pn{rc.deitb_sketch.rho} & \pn{rc.deitb_sketch.rho4} & \pn{rc.deitb_sketch.saved} & \pn{rc.deitb_sketch.gap} & \pn{ca.deitb_sketch.h.neo} & \pn{ca.deitb_sketch.h.px} & \pn{ax.deitb_sketch.base} & \textbf{\boldmath\pn{ax.deitb_sketch.stack}} & \pn{rc.deitb_sketch.gain} & [\pn{rc.deitb_sketch.ci.lo}, \pn{rc.deitb_sketch.ci.hi}] & [\pn{rc.deitb_sketch.cic.lo}, \pn{rc.deitb_sketch.cic.hi}] & \pn{ca.deitb_sketch.h.stack.routed}\% & \pn{ax.deitb_sketch.eta} & \pn{ax.deitb_sketch.etaours} & \underline{\pn{ax.deitb_sketch.etastack}} \\
+DeiT-S & \pn{ax.deits_sketch.pick} & \pn{ca.deits_sketch.theta} & \pn{ca.deits_sketch.best} & \pn{rc.deits_sketch.rho} & \pn{rc.deits_sketch.rho4} & \pn{rc.deits_sketch.saved} & \pn{rc.deits_sketch.gap} & \pn{ca.deits_sketch.h.neo} & \pn{ca.deits_sketch.h.px} & \pn{ax.deits_sketch.base} & \textbf{\boldmath\pn{ax.deits_sketch.stack}} & \pn{rc.deits_sketch.gain} & [\pn{rc.deits_sketch.ci.lo}, \pn{rc.deits_sketch.ci.hi}] & [\pn{rc.deits_sketch.cic.lo}, \pn{rc.deits_sketch.cic.hi}] & \pn{ca.deits_sketch.h.stack.routed}\% & \pn{ax.deits_sketch.eta} & \pn{ax.deits_sketch.etaours} & \underline{\pn{ax.deits_sketch.etastack}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{ViT-B/16 on every corruption}
+\label{app:corruptions}
+\Cref{tab:rulefam} breaks the cascade of \cref{tab:exit} down by corruption. The branches gain on every corruption except elastic transform on ImageNet-C and blue noise on ImageNet-$\overline{\text{C}}$, and they tend to gain more where more images are uncertain.
+
+\begin{table}[!t]
+\caption{\textbf{The calibrated cascade per corruption} (the test set, top-1 \% averaged over severities 3 and 5, ViT-B/16, blocks and $\theta$ calibrated on the ImageNet-C calibration set and used on both benchmarks). The main path is \tok{} plus \layer{} after the calibrated main block 6, and the cascade adds the calibrated branches after blocks 4 and 11. Gain: the cascade minus the main path. Uncertain: the share of images that run the branches. The mean rows are those of \cref{tab:exit}.}
+\label{tab:rulefam}
+\vskip 0.05in
+\centering
+\footnotesize
+\begin{tabular}{l rrr r r}
+\toprule
+ & \multicolumn{3}{c}{top-1 \%} & & \\
+\cmidrule(lr){2-4}
+corruption & \neo{} & main path & cascade & gain & uncertain \\
+\midrule
+\multicolumn{6}{l}{\textit{ImageNet-C}} \\
+Gaussian noise & \pn{rl.h.fam.gaussian_noise.neo} & \pn{rl.h.fam.gaussian_noise.pair} & \pn{rl.h.fam.gaussian_noise.stack} & \pn{rl.h.fam.gaussian_noise.gain} & \pn{rl.h.fam.gaussian_noise.routed}\% \\
+shot noise & \pn{rl.h.fam.shot_noise.neo} & \pn{rl.h.fam.shot_noise.pair} & \pn{rl.h.fam.shot_noise.stack} & \pn{rl.h.fam.shot_noise.gain} & \pn{rl.h.fam.shot_noise.routed}\% \\
+impulse noise & \pn{rl.h.fam.impulse_noise.neo} & \pn{rl.h.fam.impulse_noise.pair} & \pn{rl.h.fam.impulse_noise.stack} & \pn{rl.h.fam.impulse_noise.gain} & \pn{rl.h.fam.impulse_noise.routed}\% \\
+defocus blur & \pn{rl.h.fam.defocus_blur.neo} & \pn{rl.h.fam.defocus_blur.pair} & \pn{rl.h.fam.defocus_blur.stack} & \pn{rl.h.fam.defocus_blur.gain} & \pn{rl.h.fam.defocus_blur.routed}\% \\
+glass blur & \pn{rl.h.fam.glass_blur.neo} & \pn{rl.h.fam.glass_blur.pair} & \pn{rl.h.fam.glass_blur.stack} & \pn{rl.h.fam.glass_blur.gain} & \pn{rl.h.fam.glass_blur.routed}\% \\
+motion blur & \pn{rl.h.fam.motion_blur.neo} & \pn{rl.h.fam.motion_blur.pair} & \pn{rl.h.fam.motion_blur.stack} & \pn{rl.h.fam.motion_blur.gain} & \pn{rl.h.fam.motion_blur.routed}\% \\
+zoom blur & \pn{rl.h.fam.zoom_blur.neo} & \pn{rl.h.fam.zoom_blur.pair} & \pn{rl.h.fam.zoom_blur.stack} & \pn{rl.h.fam.zoom_blur.gain} & \pn{rl.h.fam.zoom_blur.routed}\% \\
+snow & \pn{rl.h.fam.snow.neo} & \pn{rl.h.fam.snow.pair} & \pn{rl.h.fam.snow.stack} & \pn{rl.h.fam.snow.gain} & \pn{rl.h.fam.snow.routed}\% \\
+frost & \pn{rl.h.fam.frost.neo} & \pn{rl.h.fam.frost.pair} & \pn{rl.h.fam.frost.stack} & \pn{rl.h.fam.frost.gain} & \pn{rl.h.fam.frost.routed}\% \\
+fog & \pn{rl.h.fam.fog.neo} & \pn{rl.h.fam.fog.pair} & \pn{rl.h.fam.fog.stack} & \pn{rl.h.fam.fog.gain} & \pn{rl.h.fam.fog.routed}\% \\
+brightness & \pn{rl.h.fam.brightness.neo} & \pn{rl.h.fam.brightness.pair} & \pn{rl.h.fam.brightness.stack} & \pn{rl.h.fam.brightness.gain} & \pn{rl.h.fam.brightness.routed}\% \\
+contrast & \pn{rl.h.fam.contrast.neo} & \pn{rl.h.fam.contrast.pair} & \pn{rl.h.fam.contrast.stack} & \pn{rl.h.fam.contrast.gain} & \pn{rl.h.fam.contrast.routed}\% \\
+elastic transform & \pn{rl.h.fam.elastic_transform.neo} & \pn{rl.h.fam.elastic_transform.pair} & \pn{rl.h.fam.elastic_transform.stack} & \pn{rl.h.fam.elastic_transform.gain} & \pn{rl.h.fam.elastic_transform.routed}\% \\
+pixelate & \pn{rl.h.fam.pixelate.neo} & \pn{rl.h.fam.pixelate.pair} & \pn{rl.h.fam.pixelate.stack} & \pn{rl.h.fam.pixelate.gain} & \pn{rl.h.fam.pixelate.routed}\% \\
+JPEG compression & \pn{rl.h.fam.jpeg_compression.neo} & \pn{rl.h.fam.jpeg_compression.pair} & \pn{rl.h.fam.jpeg_compression.stack} & \pn{rl.h.fam.jpeg_compression.gain} & \pn{rl.h.fam.jpeg_compression.routed}\% \\
+\midrule
+mean & \pn{ex.h.inc.neo} & \pn{ex.h.inc.pair} & \pn{rl.h.inc.b4b11} & \pn{rl.h.inc.b4b11.gain} & \pn{rl.h.inc.b4b11.routed}\% \\
+\midrule
+\multicolumn{6}{l}{\textit{ImageNet-$\overline{\text{C}}$, the same blocks and $\theta$}} \\
+blue noise & \pn{rl.h.cfam.blue_noise_sample.neo} & \pn{rl.h.cfam.blue_noise_sample.pair} & \pn{rl.h.cfam.blue_noise_sample.stack} & \pn{rl.h.cfam.blue_noise_sample.gain} & \pn{rl.h.cfam.blue_noise_sample.routed}\% \\
+brownish noise & \pn{rl.h.cfam.brownish_noise.neo} & \pn{rl.h.cfam.brownish_noise.pair} & \pn{rl.h.cfam.brownish_noise.stack} & \pn{rl.h.cfam.brownish_noise.gain} & \pn{rl.h.cfam.brownish_noise.routed}\% \\
+caustic refraction & \pn{rl.h.cfam.caustic_refraction.neo} & \pn{rl.h.cfam.caustic_refraction.pair} & \pn{rl.h.cfam.caustic_refraction.stack} & \pn{rl.h.cfam.caustic_refraction.gain} & \pn{rl.h.cfam.caustic_refraction.routed}\% \\
+checkerboard cutout & \pn{rl.h.cfam.checkerboard_cutout.neo} & \pn{rl.h.cfam.checkerboard_cutout.pair} & \pn{rl.h.cfam.checkerboard_cutout.stack} & \pn{rl.h.cfam.checkerboard_cutout.gain} & \pn{rl.h.cfam.checkerboard_cutout.routed}\% \\
+concentric sine waves & \pn{rl.h.cfam.cocentric_sine_waves.neo} & \pn{rl.h.cfam.cocentric_sine_waves.pair} & \pn{rl.h.cfam.cocentric_sine_waves.stack} & \pn{rl.h.cfam.cocentric_sine_waves.gain} & \pn{rl.h.cfam.cocentric_sine_waves.routed}\% \\
+inverse sparkles & \pn{rl.h.cfam.inverse_sparkles.neo} & \pn{rl.h.cfam.inverse_sparkles.pair} & \pn{rl.h.cfam.inverse_sparkles.stack} & \pn{rl.h.cfam.inverse_sparkles.gain} & \pn{rl.h.cfam.inverse_sparkles.routed}\% \\
+Perlin noise & \pn{rl.h.cfam.perlin_noise.neo} & \pn{rl.h.cfam.perlin_noise.pair} & \pn{rl.h.cfam.perlin_noise.stack} & \pn{rl.h.cfam.perlin_noise.gain} & \pn{rl.h.cfam.perlin_noise.routed}\% \\
+plasma noise & \pn{rl.h.cfam.plasma_noise.neo} & \pn{rl.h.cfam.plasma_noise.pair} & \pn{rl.h.cfam.plasma_noise.stack} & \pn{rl.h.cfam.plasma_noise.gain} & \pn{rl.h.cfam.plasma_noise.routed}\% \\
+single-frequency greyscale & \pn{rl.h.cfam.single_frequency_greyscale.neo} & \pn{rl.h.cfam.single_frequency_greyscale.pair} & \pn{rl.h.cfam.single_frequency_greyscale.stack} & \pn{rl.h.cfam.single_frequency_greyscale.gain} & \pn{rl.h.cfam.single_frequency_greyscale.routed}\% \\
+sparkles & \pn{rl.h.cfam.sparkles.neo} & \pn{rl.h.cfam.sparkles.pair} & \pn{rl.h.cfam.sparkles.stack} & \pn{rl.h.cfam.sparkles.gain} & \pn{rl.h.cfam.sparkles.routed}\% \\
+\midrule
+mean & \pn{ex.h.cb.neo} & \pn{ex.h.cb.pair} & \pn{rl.h.cbar.b4b11} & \pn{rl.h.cbar.b4b11.gain} & \pn{rl.h.cbar.b4b11.routed}\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Against other test-time adaptation methods}
+\label{app:others}
+\Cref{tab:others} compares our main path and cascade with \neo{} and with PEA, FOA, ETA and SAR, run from their official code, on the 30 ImageNet-C test domains (\cref{app:settings}). The cascade is the most accurate, and it needs fewer GMACs per image than ETA, SAR, PEA and FOA (\cref{fig:frontier}a). Per batch, however, ETA with \neo{} and PEA without views are faster (\cref{fig:frontier}b), because each of our alignments runs in float64 and recomputes its eigendecomposition on every batch, which the GMACs do not count. \tok{} also helps the others, adding \pn{u.range.lo} to \pn{u.range.hi} points to every method without views and \pn{u.peaviews.gain} to PEA with views.
+
+\begin{table}[!ht]
+\caption{\textbf{Against other TTA methods} (ViT-B/16, the 30 ImageNet-C test domains, top-1 \% averaged over severities 3 and 5, official code except for \neo{}). ``$+$ \tok{}'' puts \tok{} in front of the method. Our two paths already contain it (--): the main path is \tok{} + \layer{} after block 6 + \neo{}, and the cascade adds branches 4 and 11 for uncertain images. Compute: GMACs per image of each method alone, without \tok{} (\cref{app:settings}). Time: per batch relative to \neo{}, also of each method alone, on six of these domains, PEA and FOA in a separate run against its own \neo{}. Bold: the best accuracy.}
+\label{tab:others}
+\vskip 0.05in
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r r r}
+\toprule
+ & \multicolumn{2}{c}{top-1 \%} & & \\
+\cmidrule(lr){2-3}
+method & alone & $+$ \tok{} & compute & time \\
+\midrule
+\multicolumn{5}{l}{\textit{gradient-free}} \\
+\neo{} \citep{neo2026} & \pn{u.neo.alone} & \pn{u.neo.tok} & \pn{rl.macs.neo} & \pn{rl.cost.neo.x} \\
+PEA \citep{pea2026} & \pn{u.pea.alone} & \pn{u.pea.tok} & \pn{rl.macs.pea} & \pn{rl.cost.pea.x} \\
+PEA with views & \pn{u.peaviews.alone} & \pn{u.peaviews.tok} & \pn{rl.macs.peaviews} & \pn{rl.cost.peaviews.x} \\
+FOA \citep{foa2024} & \pn{u.foa.alone} & \pn{u.foa.tok} & \pn{rl.macs.foa} & \pn{rl.cost.foa.x} \\
+the main path (ours) & \pn{u.main} & -- & \pn{rl.macs.pair} & \pn{rl.cost.pair.x} \\
+the calibrated cascade (ours) & \textbf{\boldmath\pn{rl.h.inc.b4b11}} & -- & \pn{rl.macs.b4b11} & \pn{rl.cost.b4b11.x} \\
+\midrule
+\multicolumn{5}{l}{\textit{gradient-based}} \\
+ETA with \neo{} \citep{eata2022} & \pn{u.eta.alone} & \pn{u.eta.tok} & \pn{rl.macs.eta} & \pn{rl.cost.eta.x} \\
+SAR with \neo{} \citep{sar2023} & \pn{u.sar.alone} & \pn{u.sar.tok} & \pn{rl.macs.sar} & \pn{rl.cost.sar.x} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=6.75in]{../figures/frontier.pdf}
+\caption{\textbf{Accuracy against compute and against time} (the data of \cref{tab:others}, log $x$-axes). Blue: ours, the cascade (\tok{} + \layer{} + \neo{} + branches) and its main path (no branches). Green: \tok{} with \neo{}. Gray circles: the gradient-free methods alone. Gray squares: ETA and SAR with \neo{}.}
+\label{fig:frontier}
+\end{figure}
+
+\subsection{Streams}
+\label{app:sets}
+Since per-domain resets favor methods that converge within a few batches (\cref{app:scope}), two streams run the cascade without restarting its statistics, and ETA and SAR keep their weights. The blocks and $\theta$ stay those of the calibration. On the continual stream through the 15 severity-5 test domains, the cascade scores \pn{rl.st.cont.b4b11}, above its main path and \neo{}, and \pn{rl.st.cont.cascade.vs.etaneo} and \pn{rl.st.cont.cascade.vs.sarneo} points above ETA and SAR with \neo{}. Inside ETA with \neo{}, our main path scores \pn{rl.st.cont.etamainneo.vscascade} points above the cascade. The second stream alternates the clean test images with five corrupted domains, and the cascade recovers on its clean segments, \pn{rl.st.cr.b4b11} against \pn{rl.st.cr.neo} for \neo{}.
+
+\section{Limitations}
+\label{app:limits}
+
+\subsection{The calibration works best on images of the test shifts}
+\label{app:shifts}
+The blocks and $\theta$ are fixed before deployment, ideally from unlabeled images of the test shifts. Calibrating on other corruptions still works but costs some accuracy. On the ImageNet-$\overline{\text{C}}$ test set, the blocks calibrated on ImageNet-C gain \pn{rl.h.cbar.b4b11.gainneo} points over \neo{} (\cref{tab:exit}), \pn{rl.h.cbar.mismatch} points less than the blocks calibrated on ImageNet-$\overline{\text{C}}$ itself.
+
+On natural shifts, the calibration can fail without warning. Even calibrated on their own images, the main path falls below \neo{} on the test set for four of the eight natural-shift pairs (\cref{tab:natural}), and the entropy does not flag them (\cref{app:signal}).
+
+A stream that moves to a new shift keeps its blocks and $\theta$, since restarting the statistics does not change them. New blocks need a new calibration, one pass of the 12 candidates over unlabeled images of the new shift, or a calibration per domain, which needs to know the domain of each image (\cref{app:samples}). Calibrations from fewer images are tested only for ViT-B/16 on the corruptions (\cref{tab:calibsize}).
+
+\subsection{Scope}
+\label{app:scope}
+All results use 12-block ViTs at 224 pixels, batches of 64, source statistics from 3{,}000 clean images, and the default $n_0$, $\lambda$ and 35\% share. Other values are future work.
+
+Fewer GMACs do not mean less time. The cascade needs \pn{rl.macs.b4b11} GMACs per image against \pn{rl.macs.eta} for ETA with \neo{}, but per batch it takes \pn{rl.cost.b4b11.x} times as long as \neo{}, against \pn{rl.cost.eta.x} times for ETA (\cref{app:others} gives the reason).
+
+The calibration cannot turn \tok{} off. Every candidate contains it, although adding \tok{} to \neo{} loses on the test images of \pn{tok.h.lose.n} of the 16 model-shift pairs (\cref{tab:natural}). Nor does the calibration ever select the candidate without \layer{} as the main path, not even on ImageNet-R for the AugReg ViTs, where that candidate is the most accurate on the calibration set.
+
+The running statistics restart at given domain boundaries, which a deployment may not know. The same protocol restarts ETA and SAR from fresh weights in every 2{,}000-image domain of 32 batches, which favors methods that converge in a few batches, as the closed-form alignments do. Under it, ETA with \neo{} falls below \neo{} for DeiT-B/16 on ImageNet-$\overline{\text{C}}$ and for DeiT-S/16 on both corruption benchmarks (\cref{tab:across}). Without restarts, on the continual stream where ETA and SAR keep their weights, the cascade still stays \pn{rl.st.cont.cascade.vs.etaneo} and \pn{rl.st.cont.cascade.vs.sarneo} points above them with \neo{} (\cref{app:sets}).
+
+\section{Settings and Licenses}
+\label{app:settings}
+\paragraph{The alignment.} Every placement uses $\lambda{=}0.1$ and a prior of four images' worth of vectors, keeps its statistics in float64 and refreshes its eigendecomposition on every batch. The running statistics are plain averages within a domain and exponential moving averages on streams (0.2 for each alignment, 0.5 for \neo{}). On streams, $n$ in \cref{eq:shrink} is the effective window of the moving average, at most five batches' worth of vectors. The uncertain share of a domain is the share of each batch's images that run the branches, averaged over its batches.
+
+\paragraph{Compute.} One ViT-B/16 forward pass counts as \pn{cost.gmacs} GMACs. Each alignment adds two $d{\times}d$ products per vector of width $d$ (768 at the pixels), one to update its covariance and one to map, so the two alignments of the main path add about \pn{cost.mainpath.pct}\%. The branches count on the uncertain share, except that the branch below the main block aligns every image. A backward pass counts as two forward passes (ETA runs one of each, SAR two of each). PEA counts two passes, the second with two $d{\times}d$ products per token after every block (times three with views), and FOA 28 forward passes per batch (27 sampled prompts and the best one). The eigendecomposition, once per batch for each covariance, is not counted.
+
+\paragraph{Timing.} The times come from six test domains (Gaussian noise 5, defocus blur 3, snow 5, contrast 5, pixelate 3 and JPEG 5), run on one NVIDIA GB10 GPU with the code and settings of the accuracy runs. Each batch is timed with CUDA synchronization, and the first two batches of each domain are excluded. ETA and SAR are timed with \neo{} applied to the recorded head input, as in their scored rows. \neo{} takes \pn{rl.cost.neo.ms} and \pn{rl.cost.others.neo.ms}\,ms per batch in the two timing runs (the second in the software environment FOA needs), so ratios across the runs are approximate.
+
+\paragraph{ETA and SAR.} ETA is EATA without its Fisher term, run with the official code. It updates the LayerNorm affine parameters by SGD with momentum 0.9 and learning rate 0.001 at batch 64 (the SAR code's setting for ViTs), with a redundancy threshold of 0.05 and an entropy margin of $\ln C/2-1$ for $C$ classes (the default of the official EATA module). SAR runs with its official code: SAM with $\rho{=}0.05$ over SGD with learning rate 0.001 and momentum 0.9, a reliable-entropy margin of $0.4\ln C$ and a model reset when the moving average of its loss falls below 0.2. Both start from fresh weights in each domain and keep their weights on streams. Their rows with \neo{} apply \neo{} to the recorded head input at scoring time, outside the loss they adapt on. Inside ETA, the main path is its forward pass, and with the cascade inside, the uncertain images also run the two branches with the same weights and without gradients.
+
+\paragraph{FOA.} FOA runs with its official code and configuration (3 prompt tokens, a CMA-ES population of 27 sampled prompts plus the best one, a loss weight of 0.4, activation shifting and a reset per domain), our 3{,}000 source images and the AugReg weights of this report. Its paper reports 66.3\% on 50{,}000-image domains at severity 5, which give the evolutionary search 25 times as many images as our domains.
+
+\paragraph{PEA.} PEA runs with its official code: CORAL after every block with all channels in one group, EMA 0.02, drift and entropy resets, and optional views. On the calibration set, it scores \pn{pea.3k}\% with our 3{,}000 source images and \pn{pea.20k}\% with 20{,}000 further clean validation images, so \cref{tab:others} gives it the 20{,}000. Its paper reports 64.5\% without and 66.5\% with views on 50{,}000-image continual domains at severity 5, with other weights, TF32 and ImageNet-train source images.
+
+\paragraph{Licenses.} The SAR code, with the EATA implementation that ETA runs, is licensed under BSD 3-Clause and included unchanged. FOA carries a non-commercial license, and PEA carries no license. Both are used unchanged at pinned commits, for research evaluation only, and neither is redistributed. ImageNet, ImageNet-C, ImageNet-$\overline{\text{C}}$, ImageNet-R and ImageNet-Sketch are used under their research terms, and the AugReg and DeiT checkpoints under their own licenses.
+
+\section{Disclosure}
+\label{app:disclosure}
+This is a course project for CPSC 532X at UBC, run on one shared GPU. An AI assistant (Claude) was used, under the author's direction, to write the code and to polish the writing. All decisions, claims and the final text are the author's responsibility. {\raggedright Code and score files are at \url{https://github.com/jaylin0418/CPSC-532X-Final-Project}.\par}
+
+\end{document}
